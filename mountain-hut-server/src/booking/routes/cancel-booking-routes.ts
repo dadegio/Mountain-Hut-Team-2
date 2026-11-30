@@ -11,7 +11,7 @@ export async function cancelBookingRoutes(app: FastifyInstance) {
       schema: {
         tags: ["Bookings"],
         summary: "Cancel a booking",
-        description: `Roles: \`HIKER\`. Cancels a booking before the slot starts. All table
+        description: `Roles: \`HIKER\`. Cancels a placed booking at any time. All table
 reservations for this booking are set to \`CANCELED\`, releasing the seats.`,
         operationId: "cancelBooking",
         // params: bookingParamSchema,
@@ -26,7 +26,7 @@ reservations for this booking are set to \`CANCELED\`, releasing the seats.`,
         //     "The booking does not exist or belongs to someone else",
         //   ),
         //   409: errorSchema.describe(
-        //     "The booking is not `PLACED` or the time slot has already started",
+        //     "The booking is not \`PLACED\`",
         //   ),
         // },
       },

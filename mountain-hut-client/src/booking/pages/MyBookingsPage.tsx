@@ -193,17 +193,17 @@ export default function MyBookingsPage() {
               </p>
             )}
 
-            {b.status === "PLACED" && !isPast(b) && (
+            {b.status === "PLACED" && (
               <div className="flex flex-wrap items-center justify-between gap-3 pt-2 mt-2 border-t border-stone-100">
-                {info && (
+                {!isPast(b) && info && (
                   <p className={`flex items-center gap-1.5 text-sm ${info.open ? "text-green-700" : "text-stone-500"}`}>
                     <Icon name={info.open ? "pencil" : "info"} className="w-4 h-4" />
                     {info.text}
                   </p>
                 )}
                 {!editing && (
-                  <div className="flex items-center gap-2">
-                    {info?.open && (
+                  <div className="flex items-center gap-2 ml-auto">
+                    {!isPast(b) && info?.open && (
                       <button
                         type="button"
                         onClick={() => {

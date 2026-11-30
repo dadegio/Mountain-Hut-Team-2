@@ -175,6 +175,28 @@ describe('MyBookingsPage — Delete / Cancel booking (MH-107)', () => {
     expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument()
   })
 
+  it('renders Delete button even for a PLACED booking whose slot has already started', async () => {
+    const pastPlacedBooking = createBooking({
+      id: 99,
+      date: '2020-01-01',
+      status: 'PLACED',
+    })
+    vi.mocked(getMyBookings).mockResolvedValue([pastPlacedBooking])
+
+    render(
+      <MemoryRouter>
+        <MyBookingsPage />
+      </MemoryRouter>,
+    )
+
+    await waitFor(() => {
+      expect(screen.getByText('Confirmed')).toBeInTheDocument()
+    })
+
+    expect(screen.queryByRole('button', { name: 'Change' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument()
+  })
+
   it('does not render Delete button for past or already cancelled bookings', async () => {
     const pastCancelledBooking = createBooking({
       id: 55,
