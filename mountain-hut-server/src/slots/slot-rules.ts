@@ -14,8 +14,26 @@ export function todayString(now: Date = new Date()): string {
   return `${now.getFullYear()}-${month}-${day}`;
 }
 
+// Local time of the server as "HH:MM"
+export function currentTimeString(now: Date = new Date()): string {
+  const hours = String(now.getHours()).padStart(2, "0");
+  const minutes = String(now.getMinutes()).padStart(2, "0");
+  return `${hours}:${minutes}`;
+}
+
 export function isPastDate(date: string, today: string): boolean {
   return date < today;
+}
+
+export function isPastSlot(
+  date: string,
+  from: string,
+  now: Date = new Date(),
+): boolean {
+  const today = todayString(now);
+  if (date < today) return true;
+  if (date === today && from <= currentTimeString(now)) return true;
+  return false;
 }
 
 // Adjacent slots (12:00-13:00 and 13:00-14:00) do not overlap

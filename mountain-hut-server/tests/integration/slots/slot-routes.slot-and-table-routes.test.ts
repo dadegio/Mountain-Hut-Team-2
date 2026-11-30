@@ -329,9 +329,15 @@ describe("POST /api/v1/slots", () => {
 
   describe("dates", () => {
     it("allows today", async () => {
-      const res = await createSlot({ date: todayString() });
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date(2026, 10, 30, 8, 0));
+      try {
+        const res = await createSlot({ date: todayString() });
 
-      expect(res.statusCode).toBe(201);
+        expect(res.statusCode).toBe(201);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it("allows a date far in the future", async () => {

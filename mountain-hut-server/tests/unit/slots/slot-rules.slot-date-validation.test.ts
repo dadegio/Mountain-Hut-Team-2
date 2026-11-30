@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  currentTimeString,
   isPastDate,
+  isPastSlot,
   slotsOverlap,
   todayString,
   totalSeats,
@@ -118,5 +120,21 @@ describe("totalSeats", () => {
     ];
 
     expect(totalSeats(tables)).toBe(10);
+  });
+});
+
+describe("currentTimeString & isPastSlot", () => {
+  it("formats local time as HH:MM", () => {
+    expect(currentTimeString(new Date(2026, 10, 30, 8, 5))).toBe("08:05");
+    expect(currentTimeString(new Date(2026, 10, 30, 18, 30))).toBe("18:30");
+  });
+
+  it("blocks past dates and earlier times today, while allowing future times today", () => {
+    const now = new Date(2026, 10, 30, 18, 30);
+    expect(isPastSlot("2026-11-29", "20:00", now)).toBe(true);
+    expect(isPastSlot("2026-11-30", "08:00", now)).toBe(true);
+    expect(isPastSlot("2026-11-30", "18:30", now)).toBe(true);
+    expect(isPastSlot("2026-11-30", "19:00", now)).toBe(false);
+    expect(isPastSlot("2026-12-01", "08:00", now)).toBe(false);
   });
 });

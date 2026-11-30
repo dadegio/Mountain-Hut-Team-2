@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { asc, sql } from "drizzle-orm";
 import { db } from "../db/database.ts";
 import { tablesTable } from "../db/schema.ts";
 import { SlotError } from "./slots.ts";
@@ -18,7 +18,7 @@ export async function createTable(input: CreateTableInput) {
       const [existing] = await tx
         .select()
         .from(tablesTable)
-        .where(eq(tablesTable.code, input.code))
+        .where(sql`lower(${tablesTable.code}) = lower(${input.code})`)
         .limit(1);
 
       if (existing) {
