@@ -84,6 +84,7 @@ describe('MyBookingsPage — Delete / Cancel booking (MH-107)', () => {
 
     const deleteBtn = await screen.findByRole('button', { name: 'Delete' })
     await user.click(deleteBtn)
+    await user.click(screen.getByRole('button', { name: 'Yes, delete booking' })) // MH-180 confirm popup
 
     await waitFor(() => {
       expect(cancelBooking).toHaveBeenCalledTimes(1)
@@ -112,6 +113,7 @@ describe('MyBookingsPage — Delete / Cancel booking (MH-107)', () => {
 
     const deleteBtn = await screen.findByRole('button', { name: 'Delete' })
     await user.click(deleteBtn)
+    await user.click(screen.getByRole('button', { name: 'Yes, delete booking' })) // MH-180 confirm popup
 
     await waitFor(() => {
       expect(screen.getByRole('alert')).toHaveTextContent('Could not load your bookings: Time slot has already started')
