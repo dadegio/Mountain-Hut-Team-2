@@ -6,7 +6,9 @@ import Icon, { type IconName } from "../../shared/components/Icon.tsx";
 import { registerHike } from "../api/hikes-api.ts";
 import RoutePicker from "../components/RoutePicker.tsx";
 import StopsField from "../components/StopsField.tsx";
+import PartyField from "../components/PartyField.tsx";
 import type { Hike } from "../types/hike.ts";
+import { toPartyRequest, validateParty, type PartyMemberDraft } from "../utils/hike-party.ts";
 import {
   MAX_DESTINATION_LENGTH,
   MAX_ROUTE_LENGTH,
@@ -67,6 +69,8 @@ export default function RegisterHikePage() {
   const [departure, setDeparture] = useState(nextFullHour);
   const [expectedReturn, setExpectedReturn] = useState("");
   const [phone, setPhone] = useState("");
+  const [partySize, setPartySize] = useState(1); // 1 = only the hiker
+  const [members, setMembers] = useState<PartyMemberDraft[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [registered, setRegistered] = useState<Hike | null>(null);
@@ -109,14 +113,23 @@ export default function RegisterHikePage() {
     setFormError(null);
   }
 
+  function handlePartySizeChange(next: number) {
+    setPartySize(next);
+    setFormError(null);
+  }
+
+  function handleMembersChange(next: PartyMemberDraft[]) {
+    setMembers(next);
+    setFormError(null);
+  }
+
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (submitting) return;
 
-    const problem = validateHikeForm(
-      { destination, route, departure, expectedReturn, phone },
-      Date.now(),
-    );
+    const problem =
+      validateHikeForm({ destination, route, departure, expectedReturn, phone }, Date.now()) ??
+      validateParty(partySize, members);
     if (problem) {
       setFormError(problem);
       return;
@@ -134,6 +147,7 @@ export default function RegisterHikePage() {
         routeDescription: route.trim(),
         ...(points.length > 0 ? { intermediatePoints: points } : {}),
         ...(contact ? { emergencyContactPhone: contact } : {}),
+        party: toPartyRequest(partySize, members),
       });
       setRegistered(hike);
       setRouteId(null);
@@ -143,6 +157,8 @@ export default function RegisterHikePage() {
       setDeparture(nextFullHour());
       setExpectedReturn("");
       setPhone("");
+      setPartySize(1);
+      setMembers([]);
     } catch (err) {
       setFormError(registerErrorMessage(err));
     } finally {
@@ -223,6 +239,16 @@ export default function RegisterHikePage() {
             </div>
 
             <StopsField points={points} onChange={handlePointsChange} inputClass={inputClass} />
+
+            <section aria-label="Party" className="border-t border-stone-200 pt-4">
+              <PartyField
+                partySize={partySize}
+                members={members}
+                onPartySizeChange={handlePartySizeChange}
+                onMembersChange={handleMembersChange}
+                inputClass={inputClass}
+              />
+            </section>
           </div>
 
           {/* Right: when, and who to call */}
