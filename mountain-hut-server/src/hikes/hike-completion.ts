@@ -1,6 +1,6 @@
 import { and, eq, isNull } from "drizzle-orm";
-import { db } from "../db/database.ts";
-import { hikesTable } from "../db/schema.ts";
+import { db } from "#src/db/database";
+import { hikesTable } from "#src/db/schema";
 
 /**
  * MH-22: a hiker marks their hike as completed.
