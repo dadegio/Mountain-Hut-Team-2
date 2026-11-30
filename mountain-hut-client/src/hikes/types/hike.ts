@@ -3,12 +3,38 @@ export interface Hike {
   id: number;
   userId: number;
   departureAt: string;
-  expectedReturnAt: string; 
+  expectedReturnAt: string;
   destination: string;
   routeDescription: string;
   intermediatePoints: string[];
   emergencyContactPhone: string | null;
+  partySize: number; // MH-217: everyone on the hike, the hiker included
   createdAt: string;
+}
+
+// MH-217 party members: only the other members, never the hiker
+export interface PartyMemberRequest {
+  name: string;
+  surname?: string;
+  phoneNumber?: string;
+}
+
+export interface HikePartyRequest {
+  partySize: number;
+  members: PartyMemberRequest[]; // at most partySize - 1
+}
+
+export interface PartyMember {
+  id: number;
+  hikeId: number;
+  name: string;
+  surname: string | null;
+  phoneNumber: string | null;
+}
+
+export interface HikeParty {
+  partySize: number;
+  members: PartyMember[];
 }
 
 export interface RegisterHikeRequest {
@@ -18,4 +44,5 @@ export interface RegisterHikeRequest {
   routeDescription: string;
   intermediatePoints?: string[];
   emergencyContactPhone?: string;
+  party?: HikePartyRequest;
 }
