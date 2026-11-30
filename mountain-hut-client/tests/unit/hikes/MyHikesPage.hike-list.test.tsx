@@ -7,6 +7,7 @@ import type { Hike } from "../../../src/hikes/types/hike.ts";
 
 vi.mock("../../../src/hikes/api/hikes-api.ts", () => ({
   getMyHikes: vi.fn(),
+  getHikeParty: vi.fn(),
 }));
 
 const HOUR = 60 * 60 * 1000;
@@ -24,6 +25,7 @@ function hike(id: number, startsIn: number, lasts: number, extra: Partial<Hike> 
     routeDescription: `Route ${id}`,
     intermediatePoints: [],
     emergencyContactPhone: null,
+    partySize: 1,
     createdAt: "2030-06-01 10:00:00",
     ...extra,
   };

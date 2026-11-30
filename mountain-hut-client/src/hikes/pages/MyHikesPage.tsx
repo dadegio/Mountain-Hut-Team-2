@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import AuthShell from "../../shared/components/AuthShell.tsx";
 import Icon, { type IconName } from "../../shared/components/Icon.tsx";
-import { getMyHikes } from "../api/hikes-api.ts";
-import type { Hike } from "../types/hike.ts";
+import { getHikeParty, getMyHikes } from "../api/hikes-api.ts";
+import type { Hike, PartyMember } from "../types/hike.ts";
 import {
   formatDuration,
   formatHikeRange,
@@ -31,7 +31,59 @@ interface LoadedHikes {
   error: string | null;
 }
 
-function HikeCard({ hike, index }: { hike: ListedHike; index: number }) {
+// The named party members of each hike, by hike id. Loaded after the hikes,
+// one request per hike; a hike is missing here until its members arrive.
+type MembersByHike = Record<number, PartyMember[]>;
+
+function PartyDetails({ partySize, members }: { partySize: number; members?: PartyMember[] }) {
+  const companions = partySize - 1;
+  return (
+    <div className="flex items-start gap-2 text-base text-stone-700">
+      <Icon name="users" className="w-5 h-5 mt-0.5 text-stone-400" />
+      <div className="min-w-0 space-y-2">
+        <p>
+          <span className="font-semibold text-stone-800">
+            {companions > 0 ? `Party of ${partySize}` : "Just you"}
+          </span>
+          {/* Shown once the members have loaded */}
+          {companions > 0 && members && (
+            <span className="text-stone-500">
+              {" · "}
+              {members.length > 0
+                ? `${members.length} of ${companions} ${companions === 1 ? "companion" : "companions"} named`
+                : "no companions named"}
+            </span>
+          )}
+        </p>
+        {members && members.length > 0 && (
+          <ul aria-label="Party members" className="flex flex-wrap gap-2">
+            {members.map((member) => (
+              <li
+                key={member.id}
+                className="inline-flex items-center gap-2 rounded-full border border-stone-200 bg-stone-50 py-1 pl-1.5 pr-3.5 animate-pop-in"
+              >
+                <span className="flex items-center justify-center w-7 h-7 rounded-full bg-green-100 text-green-700">
+                  <Icon name="user" className="w-4 h-4" />
+                </span>
+                <span className="font-medium text-stone-800">
+                  {member.surname ? `${member.name} ${member.surname}` : member.name}
+                </span>
+                {member.phoneNumber && (
+                  <span className="inline-flex items-center gap-1 text-stone-500">
+                    <Icon name="phone" className="w-4 h-4 text-stone-400" />
+                    {member.phoneNumber}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function HikeCard({ hike, index, members }: { hike: ListedHike; index: number; members?: PartyMember[] }) {
   const durationMs = Date.parse(hike.expectedReturnAt) - Date.parse(hike.departureAt);
 
   const cardClass = {
@@ -98,6 +150,8 @@ function HikeCard({ hike, index }: { hike: ListedHike; index: number }) {
 
         <p className="whitespace-pre-line text-sm text-stone-600">{hike.routeDescription}</p>
 
+        <PartyDetails partySize={hike.partySize} members={members} />
+
         {hike.emergencyContactPhone && (
           <p className={`${detail} text-stone-500`}>
             <Icon name="phone" className="w-4 h-4 mt-0.5 text-stone-400" />
@@ -109,7 +163,19 @@ function HikeCard({ hike, index }: { hike: ListedHike; index: number }) {
   );
 }
 
-function HikeSection({ title, label, icon, hikes }: { title: string; label: string; icon: IconName; hikes: ListedHike[] }) {
+function HikeSection({
+  title,
+  label,
+  icon,
+  hikes,
+  members,
+}: {
+  title: string;
+  label: string;
+  icon: IconName;
+  hikes: ListedHike[];
+  members: MembersByHike;
+}) {
   if (hikes.length === 0) return null;
   return (
     <section aria-label={label}>
@@ -119,7 +185,7 @@ function HikeSection({ title, label, icon, hikes }: { title: string; label: stri
       </h2>
       <ul className="space-y-4">
         {hikes.map((hike, index) => (
-          <HikeCard key={hike.id} hike={hike} index={index} />
+          <HikeCard key={hike.id} hike={hike} index={index} members={members[hike.id]} />
         ))}
       </ul>
     </section>
@@ -128,6 +194,7 @@ function HikeSection({ title, label, icon, hikes }: { title: string; label: stri
 
 export default function MyHikesPage() {
   const [hikes, setHikes] = useState<LoadedHikes | null>(null);
+  const [members, setMembers] = useState<MembersByHike>({});
 
   useEffect(() => {
     let ignore = false;
@@ -145,6 +212,19 @@ export default function MyHikesPage() {
           past: listed.filter((hike) => hike.phase === "past"),
           error: null,
         });
+
+        // The cards are already shown; each party fills in when it arrives.
+        // A party that fails to load keeps only its size, without an error.
+        // A party of 1 is only the hiker, so there is nothing to ask for.
+        for (const hike of list) {
+          if (hike.partySize <= 1) continue;
+          getHikeParty(hike.id)
+            .then((party) => {
+              if (ignore) return;
+              setMembers((prev) => ({ ...prev, [hike.id]: party.members }));
+            })
+            .catch(() => {});
+        }
       })
       .catch((err) => {
         if (ignore) return;
@@ -212,9 +292,9 @@ export default function MyHikesPage() {
 
         {hikes && !hikes.error && (
           <>
-            <HikeSection title="In progress" label="Hikes in progress" icon="map" hikes={hikes.ongoing} />
-            <HikeSection title="Upcoming" label="Upcoming hikes" icon="calendar" hikes={hikes.upcoming} />
-            <HikeSection title="Past" label="Past hikes" icon="clock" hikes={hikes.past} />
+            <HikeSection title="In progress" label="Hikes in progress" icon="map" hikes={hikes.ongoing} members={members} />
+            <HikeSection title="Upcoming" label="Upcoming hikes" icon="calendar" hikes={hikes.upcoming} members={members} />
+            <HikeSection title="Past" label="Past hikes" icon="clock" hikes={hikes.past} members={members} />
           </>
         )}
       </div>
