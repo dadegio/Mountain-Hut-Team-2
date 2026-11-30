@@ -25,6 +25,7 @@ function savedHike() {
     routeDescription: LAKE.description,
     intermediatePoints: LAKE.points,
     emergencyContactPhone: null,
+    partySize: 1,
     createdAt: "2030-06-01 10:00:00",
   };
 }

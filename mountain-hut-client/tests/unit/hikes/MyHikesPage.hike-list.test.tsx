@@ -1,9 +1,9 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import MyHikesPage from "../../../src/hikes/pages/MyHikesPage.tsx";
-import { getMyHikes } from "../../../src/hikes/api/hikes-api.ts";
-import type { Hike } from "../../../src/hikes/types/hike.ts";
+import { getHikeParty, getMyHikes } from "../../../src/hikes/api/hikes-api.ts";
+import type { Hike, PartyMember } from "../../../src/hikes/types/hike.ts";
 
 vi.mock("../../../src/hikes/api/hikes-api.ts", () => ({
   getMyHikes: vi.fn(),
@@ -150,5 +150,100 @@ describe("MyHikesPage (MH-140)", () => {
     );
     expect(screen.queryByText("You haven't registered any hikes yet.")).not.toBeInTheDocument();
     expect(screen.queryByRole("region")).not.toBeInTheDocument();
+  });
+});
+
+function member(id: number, name: string, extra: Partial<PartyMember> = {}): PartyMember {
+  return { id, hikeId: 1, name, surname: null, phoneNumber: null, ...extra };
+}
+
+describe("MyHikesPage party (MH-217)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("shows 'Just you' for a party of 1 without asking for members", async () => {
+    vi.mocked(getMyHikes).mockResolvedValue([hike(1, 2 * DAY, 5 * HOUR)]);
+
+    renderPage();
+
+    expect(await screen.findByText("Just you")).toBeInTheDocument();
+    expect(getHikeParty).not.toHaveBeenCalled();
+  });
+
+  it("shows the party size and the named members of each hike", async () => {
+    vi.mocked(getMyHikes).mockResolvedValue([hike(1, 2 * DAY, 5 * HOUR, { partySize: 4 })]);
+    vi.mocked(getHikeParty).mockResolvedValue({
+      partySize: 4,
+      members: [
+        member(10, "Anna", { surname: "Rossi", phoneNumber: "+39 333 1" }),
+        member(11, "Marco"),
+      ],
+    });
+
+    renderPage();
+
+    const list = within(await screen.findByRole("list", { name: "Party members" }));
+    const chips = list.getAllByRole("listitem");
+    expect(chips).toHaveLength(2);
+    expect(within(chips[0]).getByText("Anna Rossi")).toBeInTheDocument();
+    expect(within(chips[0]).getByText("+39 333 1")).toBeInTheDocument();
+    expect(chips[1]).toHaveTextContent(/^Marco$/);
+    expect(screen.getByText("Party of 4")).toBeInTheDocument();
+    expect(screen.getByText(/2 of 3 companions named/)).toBeInTheDocument();
+    expect(getHikeParty).toHaveBeenCalledWith(1);
+  });
+
+  it("says so when nobody else in the party is named", async () => {
+    vi.mocked(getMyHikes).mockResolvedValue([hike(1, 2 * DAY, 5 * HOUR, { partySize: 3 })]);
+    vi.mocked(getHikeParty).mockResolvedValue({ partySize: 3, members: [] });
+
+    renderPage();
+
+    expect(await screen.findByText(/no companions named/)).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Party members" })).not.toBeInTheDocument();
+  });
+
+  it("shows the cards before the members arrive", async () => {
+    vi.mocked(getMyHikes).mockResolvedValue([hike(1, 2 * DAY, 5 * HOUR, { partySize: 3 })]);
+    vi.mocked(getHikeParty).mockReturnValue(new Promise(() => {}));
+
+    renderPage();
+
+    expect(await screen.findByText("Route 1")).toBeInTheDocument();
+    expect(screen.getByText("Party of 3")).toBeInTheDocument();
+    expect(screen.queryByText(/companions named/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Party members" })).not.toBeInTheDocument();
+  });
+
+  it("asks for every party at once and fills in each hike on its own", async () => {
+    vi.mocked(getMyHikes).mockResolvedValue([
+      hike(2, 3 * DAY, 5 * HOUR, { partySize: 2 }),
+      hike(1, 2 * DAY, 5 * HOUR, { partySize: 2 }),
+    ]);
+    vi.mocked(getHikeParty).mockImplementation((id) =>
+      id === 1
+        ? Promise.resolve({ partySize: 2, members: [member(10, "Anna", { hikeId: 1 })] })
+        : new Promise(() => {}),
+    );
+
+    renderPage();
+
+    expect(await screen.findByText("Anna")).toBeInTheDocument();
+    expect(getHikeParty).toHaveBeenCalledTimes(2);
+    expect(screen.getAllByRole("list", { name: "Party members" })).toHaveLength(1);
+  });
+
+  it("keeps the party size and shows no error when the members cannot be loaded", async () => {
+    vi.mocked(getMyHikes).mockResolvedValue([hike(1, 2 * DAY, 5 * HOUR, { partySize: 3 })]);
+    vi.mocked(getHikeParty).mockRejectedValue(new Error("API error 500"));
+
+    renderPage();
+
+    expect(await screen.findByText("Party of 3")).toBeInTheDocument();
+    await waitFor(() => expect(getHikeParty).toHaveBeenCalledWith(1));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Upcoming hikes" })).toBeInTheDocument();
+    expect(screen.queryByText(/companions named/)).not.toBeInTheDocument();
   });
 });
