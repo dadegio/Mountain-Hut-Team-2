@@ -1,91 +1,124 @@
-import { z } from "zod";
-import { completeHike, withOutcome } from "./hike-completion.ts";
-import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
-import { registerHike, listMyHikes, listRegisteredHikes } from "./hikes.ts";
-import { registerHikeSchema, validateHikeChronology } from "./hike-validation.ts";
+import type { FastifyPluginAsync } from "fastify";
+import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import { StatusCodes } from "http-status-codes";
 
-function requireRole(
-  request: FastifyRequest,
-  reply: FastifyReply,
-  allowed: readonly string[],
-) {
-  if (!request.user) {
-    reply.status(401).send({ error: "Authentication required" });
-    return false;
-  }
-  if (!allowed.includes(request.user.type)) {
-    reply.status(403).send({ error: "Insufficient permissions" });
-    return false;
-  }
-  return true;
-}
+import { requireHiker, requireStaff } from "#src/shared/hooks/require-role";
+import { validateHikeChronology } from "#src/hikes/hike-validation";
+import { hikeParamsSchema, registerHikeSchema } from "#src/hikes/hike-schema";
+import { HikesRepository } from "#src/hikes/hikes";
+import { completeHike, withOutcome } from "#src/hikes/hike-completion";
 
-const hikeIdSchema = z.object({ id: z.coerce.number().int().positive() });
+export const hikeRoutes: FastifyPluginAsync = async (server) => {
+  const typed = server.withTypeProvider<ZodTypeProvider>();
 
-export async function hikeRoutes(app: FastifyInstance) {
-  app.post("/hikes", async (request, reply) => {
-    if (!requireRole(request, reply, ["HIKER"])) return;
-    const parsed = registerHikeSchema.safeParse(request.body);
-    if (!parsed.success) {
-      return reply.status(400).send({
-        error: "Invalid request body",
-        details: parsed.error.issues,
-      });
-    }
-    const chronologyError = validateHikeChronology(parsed.data);
-    if (chronologyError) {
-      return reply.status(400).send({ error: chronologyError });
-    }
-    try {
-      const hike = await registerHike(request.user!.id, parsed.data);
-      return reply.status(201).send(withOutcome(hike));
-    } catch (error) {
-      request.log.error(error);
-      return reply.status(500).send({ error: "Internal server error" });
-    }
-  });
+  typed.get(
+    "/",
+    {
+      preHandler: requireStaff,
+      schema: {
+        tags: ["Hikes"],
+        summary: "List hikes for hut staff",
+        description:
+          "Roles: `EMPLOYEE`, `MANAGER`. Ordered by expected return; includes hiker contact details.",
+      },
+    },
+    async (_request, reply) => {
+      return reply
+        .status(StatusCodes.OK)
+        .send(await HikesRepository.listRegisteredHikes());
+    },
+  );
 
-  app.get("/hikes/mine", async (request, reply) => {
-    if (!requireRole(request, reply, ["HIKER"])) return;
-    try {
-      const hikes = await listMyHikes(request.user!.id);
-      return reply.status(200).send(hikes.map(withOutcome));
-    } catch (error) {
-      request.log.error(error);
-      return reply.status(500).send({ error: "Internal server error" });
-    }
-  });
+  typed.get(
+    "/mine",
+    {
+      preHandler: requireHiker,
+      schema: {
+        tags: ["Hikes"],
+        summary: "List my registered hikes",
+        description:
+          "Roles: `HIKER`. The account is determined from the session, not request parameters. " +
+          "Each hike has `completedAt` and `outcome` (`COMPLETED`, `CANCELLED`, or null while not confirmed).",
+      },
+    },
+    async (request, reply) => {
+      const hikes = await HikesRepository.listMyHikes(request.user!.id);
+      return reply.status(StatusCodes.OK).send(hikes.map(withOutcome));
+    },
+  );
 
-  app.get("/hikes", async (request, reply) => {
-    if (!requireRole(request, reply, ["EMPLOYEE", "MANAGER"])) return;
-    try {
-      return reply.status(200).send(await listRegisteredHikes());
-    } catch (error) {
-      request.log.error(error);
-      return reply.status(500).send({ error: "Internal server error" });
-    }
-  });
+  typed.post(
+    "/",
+    {
+      preHandler: requireHiker,
+      schema: {
+        tags: ["Hikes"],
+        summary: "Register my planned hike",
+        description:
+          "Roles: `HIKER`. Departure must be in the future, return after departure, and a hike lasts at most 24 hours. " +
+          "It cannot overlap another hike of the same hiker. Date-times must contain Z or an explicit UTC offset.",
+        body: registerHikeSchema,
+      },
+    },
+    async (request, reply) => {
+      const chronologyError = validateHikeChronology(request.body);
+      if (chronologyError) {
+        return reply
+          .status(StatusCodes.BAD_REQUEST)
+          .send({ error: chronologyError });
+      }
 
-  // MH-22: before the departure this cancels the hike
-  app.patch("/hikes/:id/complete", async (request, reply) => {
-    if (!requireRole(request, reply, ["HIKER"])) return;
-    const params = hikeIdSchema.safeParse(request.params);
-    if (!params.success) {
-      return reply.status(400).send({ error: "Invalid hike id" });
-    }
-    try {
-      const result = await completeHike(params.data.id, request.user!.id);
+      // MH-183: a hiker cannot be on two hikes at the same time
+      const overlapping = await HikesRepository.findOverlappingHike(
+        request.user!.id,
+        request.body.departureAt,
+        request.body.expectedReturnAt,
+      );
+      if (overlapping) {
+        return reply
+          .status(StatusCodes.CONFLICT)
+          .send({ error: "You already have a hike registered at this time" });
+      }
+
+      const hike = await HikesRepository.registerHike(
+        request.user!.id,
+        request.body,
+      );
+      return reply.status(StatusCodes.CREATED).send(withOutcome(hike));
+    },
+  );
+
+  // MH-22: the hiker confirms the safe arrival (or cancels the hike before departure)
+  typed.patch(
+    "/:id/complete",
+    {
+      preHandler: requireHiker,
+      schema: {
+        tags: ["Hikes"],
+        summary: "Mark my hike as completed",
+        description:
+          "Roles: `HIKER`. Sets `completedAt` to the current time. No request body. " +
+          "Doing it before the planned departure means the hike is cancelled, and `outcome` is `CANCELLED`; " +
+          "otherwise it is `COMPLETED`. 404 if the hike does not exist or belongs to another hiker, " +
+          "409 if it was already completed or cancelled (nothing changes).",
+        operationId: "completeHike",
+        params: hikeParamsSchema,
+      },
+    },
+    async (request, reply) => {
+      const result = await completeHike(request.params.id, request.user!.id);
       switch (result.status) {
         case "not-found":
-          return reply.status(404).send({ error: "Hike not found" });
+          return reply
+            .status(StatusCodes.NOT_FOUND)
+            .send({ error: "Hike not found" });
         case "already-completed":
-          return reply.status(409).send({ error: "Hike already completed or cancelled" });
+          return reply
+            .status(StatusCodes.CONFLICT)
+            .send({ error: "Hike already completed or cancelled" });
         case "completed":
-          return reply.status(200).send(result.hike);
+          return reply.status(StatusCodes.OK).send(result.hike);
       }
-    } catch (error) {
-      request.log.error(error);
-      return reply.status(500).send({ error: "Internal server error" });
-    }
-  });
-}
+    },
+  );
+};
