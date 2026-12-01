@@ -152,9 +152,15 @@ test.describe('confirm safe arrival (MH-22)', () => {
     await expect(page.getByRole('tab', { name: /Past/i })).toContainText('1')
   })
 
-  test('completing one active hike leaves other active hikes in In progress', async ({ page }) => {
-    const email = await newHiker(page.request)
-    await logIn(page, email, PASSWORD)
+  test('completing one hiker active hike leaves another hiker active hike untouched', async ({ page, request }) => {
+    const firstEmail = await newHiker(page.request)
+    await logIn(page, firstEmail, PASSWORD)
+
+    const secondEmail = await newHiker(request)
+    const secondLogin = await request.post('/api/v1/auth/login', {
+      data: { email: secondEmail, password: PASSWORD },
+    })
+    expect(secondLogin.status()).toBe(200)
 
     const firstDest = unique('First Hut')
     const secondDest = unique('Second Hut')
@@ -166,7 +172,7 @@ test.describe('confirm safe arrival (MH-22)', () => {
       departureAt: new Date(now + 800).toISOString(),
       expectedReturnAt: new Date(now + 2 * 60 * 60 * 1000).toISOString(),
     })
-    await registerHikeViaApi(page.request, {
+    const secondHike = await registerHikeViaApi(request, {
       destination: secondDest,
       routeDescription: 'Second route',
       departureAt: new Date(now + 900).toISOString(),
@@ -177,16 +183,31 @@ test.describe('confirm safe arrival (MH-22)', () => {
     await page.goto('/my-hikes')
 
     const inProgressPanel = page.getByRole('tabpanel', { name: 'Hikes in progress' })
-    await expect(page.getByRole('tab', { name: /In progress/i })).toContainText('2')
+    await expect(page.getByRole('tab', { name: /In progress/i })).toContainText('1')
 
-    // Complete only the first hike card
+    // Complete first hiker's hike
     const firstCard = inProgressPanel.locator('li', { hasText: firstDest })
     await firstCard.getByRole('button', { name: 'Hike completed' }).click()
 
     await expect(page.getByRole('status')).toContainText(`Safe arrival confirmed for "${firstDest}".`)
-    await expect(page.getByRole('tab', { name: /In progress/i })).toContainText('1')
+    await expect(page.getByRole('tab', { name: /In progress/i })).toContainText('0')
     await expect(inProgressPanel.getByText(firstDest)).toHaveCount(0)
-    await expect(inProgressPanel.getByText(secondDest)).toBeVisible()
+
+    // Second hiker's active hike must still be active (uncompleted)
+    const secondMineRes = await request.get('/api/v1/hikes/mine')
+    expect(secondMineRes.status()).toBe(200)
+    const secondMine = (await secondMineRes.json()) as Array<{
+      id: number
+      destination: string
+      completedAt: string | null
+      outcome: 'COMPLETED' | 'CANCELLED' | null
+    }>
+    const stillActive = secondMine.find((h) => h.id === secondHike.id)
+    expect(stillActive).toMatchObject({
+      destination: secondDest,
+      completedAt: null,
+      outcome: null,
+    })
   })
 
   test('upcoming hikes do not display the Hike completed button', async ({ page }) => {
