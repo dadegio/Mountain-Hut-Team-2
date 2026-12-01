@@ -138,8 +138,9 @@ test.describe('as an employee', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/login')
     await logIn(page, EMPLOYEE.email, EMPLOYEE.password)
-    await expect(page).toHaveURL(/\/employee\/slots/)
-    await page.getByRole('link', { name: 'New reservation' }).click()
+    // MH-173: staff land on the dashboard, which also has a "New reservation" shortcut
+    await expect(page).toHaveURL(/\/employee$/)
+    await page.getByRole('link', { name: 'New reservation', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'New reservation' })).toBeVisible()
   })
 
