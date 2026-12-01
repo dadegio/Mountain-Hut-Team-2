@@ -8,6 +8,7 @@ import foto2 from "../assets/Foto2MountainHut.jpeg";
 import foto3 from "../assets/Foto3MountainHut.jpeg";
 import videoHut from "../assets/VideoMountainHut.mp4";
 import Icon, { type IconName } from "../components/Icon.tsx";
+import LogoutConfirmDialog from "../components/LogoutConfirmDialog.tsx";
 
 type CarouselSlide = {
   type: "image" | "video";
@@ -73,6 +74,7 @@ export default function HomePage() {
   const [isPaused, setIsPaused] = useState(false);
   const [resending, setResending] = useState(false);
   const [resendStatus, setResendStatus] = useState<string | null>(null);
+  const [confirmingLogout, setConfirmingLogout] = useState(false);
 
   const wasTemporaryRef = useRef(user?.type === "TEMPORARY");
 
@@ -242,9 +244,7 @@ export default function HomePage() {
 
               <button
                 type="button"
-                onClick={() => {
-                  void logout().catch((error: unknown) => console.error("Logout failed:", error));
-                }}
+                onClick={() => setConfirmingLogout(true)}
                 className="w-full text-sm text-stone-500 hover:text-stone-800 underline cursor-pointer"
               >
                 Log out
@@ -252,6 +252,14 @@ export default function HomePage() {
             </div>
           </div>
         </div>
+        <LogoutConfirmDialog
+          open={confirmingLogout}
+          onConfirm={() => {
+            setConfirmingLogout(false);
+            void logout().catch((error: unknown) => console.error("Logout failed:", error));
+          }}
+          onCancel={() => setConfirmingLogout(false)}
+        />
       </div>
     );
   }
