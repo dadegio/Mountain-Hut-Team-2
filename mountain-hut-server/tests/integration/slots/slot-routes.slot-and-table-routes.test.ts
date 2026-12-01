@@ -754,7 +754,7 @@ describe("GET /api/v1/slots", () => {
     const res = await get(`/api/v1/slots${query}`);
 
     expect(res.statusCode).toBe(400);
-    expect(res.json().error).toBe("Invalid query parameters");
+    expect(res.json().error).toBe("Bad Request");
   });
 });
 
