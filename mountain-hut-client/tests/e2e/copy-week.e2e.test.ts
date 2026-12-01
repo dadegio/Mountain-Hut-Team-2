@@ -48,11 +48,13 @@ async function freeMonday(page: Page): Promise<string> {
 }
 
 async function openAsEmployee(page: Page) {
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(EMPLOYEE.email);
-  await page.getByLabel("Password").fill(EMPLOYEE.password);
-  await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page).toHaveURL(/\/employee\/slots/);
+  await page.goto('/login')
+  await page.getByLabel('Email').fill(EMPLOYEE.email)
+  await page.getByLabel('Password').fill(EMPLOYEE.password)
+  await page.getByRole('button', { name: 'Log in' }).click()
+  // MH-173: staff land on the dashboard, then open Manage slots
+  await expect(page).toHaveURL(/\/employee$/)
+  await page.goto('/employee/slots')
 }
 
 // Books one seat in the slot of that day and time, as a new hiker. Uses its own
