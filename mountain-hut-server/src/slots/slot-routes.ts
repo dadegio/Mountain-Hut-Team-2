@@ -122,11 +122,11 @@ export const slotRoutes: FastifyPluginAsync = async (server) => {
     {
       schema: {
         tags: ["Slots"],
-        summary: "List the slots of a day",
+        summary: "List the slots in a date range",
         querystring: listSlotsQuerySchema,
       },
     },
-    async (request) => listSlots(request.query.date),
+    async (request) => listSlots(request.query.from, request.query.to),
   );
 
   typed.post(
