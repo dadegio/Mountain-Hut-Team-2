@@ -1,8 +1,8 @@
-import { and, asc, desc, eq, isNull, lte, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull, lte, type SQL } from "drizzle-orm";
 
 import { db } from "#src/db/database";
 import { hikesTable, usersTable } from "#src/db/schema";
-import type { RegisterHikeInput } from "#src/hikes/hike-schema";
+import type { RegisterHikeInput, StaffHikeQuery } from "#src/hikes/hike-schema";
 
 export class HikeRepository {
   /** Only the authenticated user's id may be used; never trust a client userId. */
@@ -65,18 +65,18 @@ export class HikeRepository {
     );
   }
 
-  /** All registered hikes, including upcoming and completed ones. */
-  static async listRegisteredHikes() {
-    return HikeRepository.listStaffHikes();
-  }
-
-  /** Started but not confirmed complete; overdue hikes remain active. */
-  static async listActiveHikes(now: Date = new Date()) {
-    return HikeRepository.listStaffHikes(
-      and(
-        lte(hikesTable.departureAt, now.toISOString()),
-        isNull(hikesTable.completedAt),
-      ),
-    );
+  /** All hikes by default; optional inclusive overlap and actual active-status filters. */
+  static async listRegisteredHikes(filters: StaffHikeQuery = {}, now: Date = new Date()) {
+    const conditions: SQL[] = [];
+    if (filters.departureAt !== undefined) {
+      conditions.push(lte(hikesTable.departureAt, new Date(filters.departureAt).toISOString()));
+    }
+    if (filters.expectedReturnAt !== undefined) {
+      conditions.push(gte(hikesTable.expectedReturnAt, new Date(filters.expectedReturnAt).toISOString()));
+    }
+    if (filters.status === "active") {
+      conditions.push(lte(hikesTable.departureAt, now.toISOString()), isNull(hikesTable.completedAt));
+    }
+    return HikeRepository.listStaffHikes(and(...conditions));
   }
 }
