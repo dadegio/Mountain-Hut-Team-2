@@ -12,7 +12,20 @@ export function getMyHikes(): Promise<Hike[]> {
   return apiFetch<Hike[]>("/hikes/mine");
 }
 
-// Staff only, sorted by expected return
-export function getRegisteredHikes(): Promise<StaffHike[]> {
-  return apiFetch<StaffHike[]>("/hikes");
+export interface StaffHikeFilters {
+  /** Latest departure, inclusive (ISO 8601). */
+  departureAt?: string;
+  /** Earliest expected return, inclusive (ISO 8601). */
+  expectedReturnAt?: string;
+  status?: "active";
+}
+
+// Staff only, sorted by expected return. No filters returns all hikes.
+export function getRegisteredHikes(filters: StaffHikeFilters = {}): Promise<StaffHike[]> {
+  const params = new URLSearchParams();
+  if (filters.departureAt !== undefined) params.set("departureAt", filters.departureAt);
+  if (filters.expectedReturnAt !== undefined) params.set("expectedReturnAt", filters.expectedReturnAt);
+  if (filters.status !== undefined) params.set("status", filters.status);
+  const query = params.toString();
+  return apiFetch<StaffHike[]>(query ? `/hikes?${query}` : "/hikes");
 }

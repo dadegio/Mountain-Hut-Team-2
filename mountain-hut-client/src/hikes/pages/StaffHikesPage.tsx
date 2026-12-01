@@ -23,7 +23,7 @@ function emptyGroups(): Record<Group, StaffHike[]> {
 
 const time = (iso: string) => Date.parse(iso);
 
-// Same rule as GET /hikes/active: started and not completed, even if overdue
+// Same rule as GET /hikes?status=active: started and not completed, even if overdue
 function groupOf(hike: StaffHike, now: number): Group {
   if (hike.completedAt) return "past";
   if (time(hike.departureAt) <= now) return "active";
