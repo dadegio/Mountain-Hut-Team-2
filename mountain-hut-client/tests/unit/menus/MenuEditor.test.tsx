@@ -28,9 +28,16 @@ describe("MH-162 menu editor", () => {
     expect(screen.getByLabelText("Course 1")).toHaveValue("1");
   });
 
-  it("does not allow the backend-only dish form to claim it saved", () => {
-    render(<DishForm available={false} onCreate={vi.fn()} onClose={vi.fn()} />);
-    expect(screen.getByRole("button", { name: "Save dish" })).toBeDisabled();
-    expect(screen.getByText(/Preview only/)).toBeInTheDocument();
+  it("does not submit a dish when creation is unavailable", async () => {
+    const create = vi.fn();
+    const user = userEvent.setup();
+
+    render(<DishForm available={false} onCreate={create} onClose={vi.fn()} />);
+    await user.type(screen.getByLabelText("Dish name"), "Gnocchi");
+
+    const save = screen.getByRole("button", { name: "Save dish" });
+    expect(save).toBeDisabled();
+    await user.click(save);
+    expect(create).not.toHaveBeenCalled();
   });
 });
