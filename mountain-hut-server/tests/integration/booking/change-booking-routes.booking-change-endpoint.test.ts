@@ -21,6 +21,8 @@ const { __integrationTestClient: client, __integrationTestCleanup: cleanup } =
     __integrationTestClient: Client;
     __integrationTestCleanup: () => void;
   };
+const { SmtpEmailSender } = await import("../../../src/notifications/sender.ts");
+const mail = vi.spyOn(SmtpEmailSender.prototype, "send").mockResolvedValue(undefined);
 const { buildApp } = await import("../../../src/server.ts");
 const app = buildApp({ logger: false });
 
@@ -120,10 +122,14 @@ beforeAll(async () => {
   await app.ready();
 });
 
-beforeEach(resetFixture);
+beforeEach(async () => {
+  mail.mockReset().mockResolvedValue(undefined);
+  await resetFixture();
+});
 
 afterAll(async () => {
   await app.close();
+  mail.mockRestore();
   await client.close();
   cleanup();
 });
@@ -312,5 +318,45 @@ describe("MH-46: PATCH /api/v1/bookings/:bookingId", () => {
     const id = created.json().reservations[0].reservationId;
     const response = await patchBooking(id, { description: "x".repeat(1001) });
     expect(response.statusCode).toBe(400);
+  });
+});
+
+
+describe("MH-175: booking update emails", () => {
+  it("sends one update with the committed booking details", async () => {
+    const created = await postBooking(1, 1, 2);
+    expect(created.statusCode).toBe(201);
+    const id = created.json().reservations[0].reservationId;
+    mail.mockClear();
+    const response = await patchBooking(id, { slotId: 2, partySize: 5, description: "Window seat" });
+    expect(response.statusCode).toBe(200);
+    expect(await reservations()).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id, slotId: 2, partySize: 5 }),
+    ]));
+    expect(mail).toHaveBeenCalledTimes(1);
+    expect(mail).toHaveBeenCalledWith(expect.objectContaining({
+      to: emails[1], subject: `Booking updated MH-${id}`,
+      text: expect.stringContaining("Party Size: 5"),
+      html: expect.stringContaining("Window seat"),
+    }));
+  });
+
+  it("does not send an update for a rejected request or a no-op", async () => {
+    const created = await postBooking(1, 1, 2);
+    const id = created.json().reservations[0].reservationId;
+    mail.mockClear();
+    expect((await patchBooking(id, { partySize: 1000 })).statusCode).toBe(409);
+    expect((await patchBooking(id, { partySize: 2 })).statusCode).toBe(200);
+    expect(mail).not.toHaveBeenCalled();
+  });
+
+  it("keeps the successful change when SMTP rejects", async () => {
+    const created = await postBooking(1, 1, 2);
+    const id = created.json().reservations[0].reservationId;
+    mail.mockClear();
+    mail.mockRejectedValueOnce(new Error("SMTP unavailable"));
+    expect((await patchBooking(id, { partySize: 4 })).statusCode).toBe(200);
+    expect(mail).toHaveBeenCalledTimes(1);
+    expect((await reservations()).reduce((sum, row) => sum + row.partySize, 0)).toBe(4);
   });
 });

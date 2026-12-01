@@ -31,6 +31,13 @@ export interface ChangeBookingInput {
  * is also preserved, so changes cannot reset the 48-hour MH-06 clock.
  */
 export async function changeBooking(input: ChangeBookingInput) {
+  const { booking } = await changeBookingWithDetails(input);
+  return booking;
+}
+
+// Return the committed booking and its slot snapshot to the notification route.
+// Keep the original public service/HTTP response unchanged.
+export async function changeBookingWithDetails(input: ChangeBookingInput) {
   const { bookingId, userId } = input;
 
   return db.transaction(async (tx) => {
@@ -181,18 +188,26 @@ export async function changeBooking(input: ChangeBookingInput) {
       await tx.delete(reservationsTable).where(eq(reservationsTable.id, staleRow.id));
     }
 
+    const hasChanges = slotId !== selected.slotId ||
+      partySize !== originalRows.reduce((sum, row) => sum + row.partySize, 0) ||
+      description !== selected.description;
+
     return {
-      bookingId,
-      status: "PLACED" as const,
-      userId,
-      slotId,
-      partySize,
-      description,
-      reservations: changed.map((row) => ({
-        reservationId: row.id,
-        tableId: row.tableId,
-        seats: row.seats,
-      })),
+      hasChanges,
+      slot: { date: slot.date, from: slot.from, to: slot.to },
+      booking: {
+        bookingId,
+        status: "PLACED" as const,
+        userId,
+        slotId,
+        partySize,
+        description,
+        reservations: changed.map((row) => ({
+          reservationId: row.id,
+          tableId: row.tableId,
+          seats: row.seats,
+        })),
+      },
     };
   }, { behavior: "immediate" });
 }

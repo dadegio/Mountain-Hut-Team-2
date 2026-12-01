@@ -29,15 +29,23 @@ export async function sendBookingConfirmation(
   }
 }
 
-export function renderBookingConfirmation(b: BookingConfirmation) {
+export function renderBookingConfirmation(
+  b: BookingConfirmation,
+  kind: "confirmation" | "update" = "confirmation",
+) {
   const day = dayFmt.format(b.slotStart);
   const slot = `${timeFmt.format(b.slotStart)}–${timeFmt.format(b.slotEnd)}`;
   const req = b.requirements?.trim() || "None";
 
-  const subject = `Booking confirmation ${b.reference}`;
+  const subject = kind === "update"
+    ? `Booking updated ${b.reference}`
+    : `Booking confirmation ${b.reference}`;
+  const message = kind === "update"
+    ? "your booking has been updated."
+    : "your booking has been confirmed.";
   const text = [
     `Hello ${b.hikerName},`,
-    `your booking has been confirmed.`,
+    message,
     ``,
     `Booking Reference: ${b.reference}`,
     `Date: ${day}`,
@@ -46,7 +54,7 @@ export function renderBookingConfirmation(b: BookingConfirmation) {
     `Special Requirements: ${req}`,
   ].join("\n");
   const html = `<p>Hello ${esc(b.hikerName)},</p>
-<p>your booking has been confirmed.</p>
+<p>${message}</p>
 <ul>
 <li><strong>Booking Reference:</strong> ${esc(b.reference)}</li>
 <li><strong>Date:</strong> ${esc(day)}</li>
@@ -55,4 +63,12 @@ export function renderBookingConfirmation(b: BookingConfirmation) {
 <li><strong>Special Requirements:</strong> ${esc(req)}</li>
 </ul>`;
   return { subject, text, html };
+}
+
+export async function sendBookingUpdate(
+  sender: EmailSender,
+  to: string,
+  booking: BookingConfirmation,
+): Promise<void> {
+  await sender.send({ to, ...renderBookingConfirmation(booking, "update") });
 }
