@@ -14,7 +14,7 @@ const primaryButton =
 function homeFor(type: string): string {
   if (type === 'HIKER') return '/booking'
   if (type === 'TEMPORARY') return '/'
-  return '/employee/slots'
+  return '/employee' // staff dashboard (MH-173)
 }
 
 export default function LoginPage() {
@@ -56,7 +56,7 @@ export default function LoginPage() {
         <div className="space-y-4">
           <Link to={homeFor(user.type)} className={primaryButton}>
             <Icon name={user.type === 'HIKER' ? 'calendar' : user.type === 'TEMPORARY' ? 'user' : 'tables'} className="w-5 h-5" />
-            {user.type === 'HIKER' ? 'Book a table' : user.type === 'TEMPORARY' ? 'Go to Home' : 'Manage slots'}
+            {user.type === 'HIKER' ? 'Book a table' : user.type === 'TEMPORARY' ? 'Go to Home' : 'Open dashboard'}
           </Link>
           <button
             type="button"
