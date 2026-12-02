@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { emailField, nameField, phoneField } from "../shared/fields.ts";
+import { emailField, nameField, phoneField, phoneFormat } from "../shared/fields.ts";
 
 //
 // REGISTRATION
@@ -10,6 +10,8 @@ export const registerSchema = z.object({
   name: nameField("Name"),
   surname: nameField("Surname"),
   phoneNumber: phoneField,
+  notes: z.string().optional(),
+  emergencyContact: phoneFormat.optional(),
 });
 
 export type RegisterInput = z.infer<typeof registerSchema>;
