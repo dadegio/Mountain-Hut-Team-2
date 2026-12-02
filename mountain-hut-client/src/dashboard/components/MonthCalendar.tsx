@@ -1,18 +1,18 @@
 import OccupancyBar from "../../shared/components/OccupancyBar.tsx";
-import type { OccupancySlot } from "../types/occupancy.ts";
+import type { DataState, OccupancySlot } from "../types/occupancy.ts";
 import { WEEKDAY_NAMES, dayOfMonth, isSameMonth, monthWeeks } from "../utils/calendar.ts";
-import { STATUS_STYLE, dayLabel, occupancyOf } from "../utils/occupancy.ts";
+import { STATUS_STYLE, dayCellStyle, dayLabel, occupancyOf } from "../utils/occupancy.ts";
 
 interface MonthCalendarProps {
   selected: string; // the month shown is the month of this day
   today: string;
   byDate: Map<string, OccupancySlot[]>;
-  loading: boolean;
+  state: DataState;
   onSelect: (date: string) => void;
 }
 
 // A month from Monday to Sunday: every day shows its status, slots and booked seats
-export default function MonthCalendar({ selected, today, byDate, loading, onSelect }: MonthCalendarProps) {
+export default function MonthCalendar({ selected, today, byDate, state, onSelect }: MonthCalendarProps) {
   return (
     <div className="space-y-2">
       <div className="grid grid-cols-7 gap-1 sm:gap-2" aria-hidden="true">
@@ -23,7 +23,7 @@ export default function MonthCalendar({ selected, today, byDate, loading, onSele
         ))}
       </div>
 
-      <div className="grid grid-cols-7 gap-1 sm:gap-2" aria-busy={loading}>
+      <div className="grid grid-cols-7 gap-1 sm:gap-2" aria-busy={state === "loading"}>
         {monthWeeks(selected).flat().map((date) => {
           const slots = byDate.get(date);
           const day = occupancyOf(slots ?? []);
@@ -37,10 +37,10 @@ export default function MonthCalendar({ selected, today, byDate, loading, onSele
               key={date}
               type="button"
               aria-pressed={isSelected}
-              aria-label={dayLabel(date, slots, loading)}
+              aria-label={dayLabel(date, slots, state)}
               onClick={() => onSelect(date)}
               className={`flex min-h-16 sm:min-h-24 flex-col gap-1 rounded-lg border p-1.5 sm:p-2 text-left transition-all cursor-pointer hover:shadow-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-green-600 ${
-                loading ? "bg-white border-stone-200 animate-pulse" : style.cell
+                dayCellStyle(state, day.status)
               } ${outside ? "opacity-40" : ""} ${isSelected ? "ring-2 ring-green-700 shadow-md" : ""}`}
             >
               <span className="flex items-center justify-between gap-1">
@@ -51,10 +51,10 @@ export default function MonthCalendar({ selected, today, byDate, loading, onSele
                 >
                   {dayOfMonth(date)}
                 </span>
-                {!loading && <span className={`w-2 h-2 rounded-full ${style.dot}`} aria-hidden="true" />}
+                {state === "ready" && <span className={`w-2 h-2 rounded-full ${style.dot}`} aria-hidden="true" />}
               </span>
 
-              {!loading && slots && slots.length > 0 && (
+              {state === "ready" && slots && slots.length > 0 && (
                 <span className="hidden sm:flex flex-col gap-1 mt-auto">
                   <span className="text-xs text-stone-600">
                     {slots.length} {slots.length === 1 ? "slot" : "slots"} · {day.booked}/{day.total}
