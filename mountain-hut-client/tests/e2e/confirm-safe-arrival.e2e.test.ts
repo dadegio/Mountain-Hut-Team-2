@@ -228,6 +228,38 @@ test.describe('confirm safe arrival (MH-22)', () => {
     const upcomingPanel = page.getByRole('tabpanel', { name: 'Upcoming hikes' })
     await expect(upcomingPanel.getByText(destination)).toBeVisible()
     await expect(upcomingPanel.getByRole('button', { name: 'Hike completed' })).toHaveCount(0)
+    await expect(upcomingPanel.getByRole('button', { name: 'Cancel hike' })).toBeVisible()
+  })
+
+  test('hiker cancels an upcoming hike and sees its cancelled status', async ({ page }) => {
+    const email = await newHiker(page.request)
+    await logIn(page, email, PASSWORD)
+
+    const tomorrow = dayFromToday(1)
+    const destination = unique('Cancelled Ridge')
+    const created = await registerHikeViaApi(page.request, {
+      destination,
+      routeDescription: 'Planned route that will be cancelled',
+      departureAt: new Date(`${tomorrow}T09:00`).toISOString(),
+      expectedReturnAt: new Date(`${tomorrow}T15:00`).toISOString(),
+    })
+
+    await page.goto('/my-hikes')
+
+    const upcomingPanel = page.getByRole('tabpanel', { name: 'Upcoming hikes' })
+    await upcomingPanel.getByRole('button', { name: 'Cancel hike' }).click()
+    await expect(page.getByRole('status')).toContainText(`Hike cancelled for "${destination}".`)
+    await expect(upcomingPanel.getByText(destination)).toHaveCount(0)
+
+    const pastTab = page.getByRole('tab', { name: /Past/i })
+    await expect(pastTab).toContainText('1')
+    await pastTab.click()
+    const pastPanel = page.getByRole('tabpanel', { name: 'Past hikes' })
+    await expect(pastPanel.getByText(/^Cancelled ·/)).toBeVisible()
+
+    const persisted = (await myHikes(page)).find((h) => h.id === created.id)
+    expect(persisted?.outcome).toBe('CANCELLED')
+    expect(persisted?.completedAt).not.toBeNull()
   })
 
   test('shows an inline error when the hike was already completed elsewhere', async ({ page }) => {

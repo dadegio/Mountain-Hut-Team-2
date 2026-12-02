@@ -150,6 +150,20 @@ describe("MyHikesPage (MH-140)", () => {
     expect(screen.getByRole("link", { name: "Register a hike" })).toHaveAttribute("href", "/hikes");
   });
 
+  it("opens the Past tab when only completed hikes are returned", async () => {
+    const cancelledHike = hike(14, -3 * DAY, 5 * HOUR, {
+      completedAt: new Date(Date.now() - 2 * DAY).toISOString(),
+      outcome: "CANCELLED",
+    });
+    vi.mocked(getMyHikes).mockResolvedValue([cancelledHike]);
+
+    renderPage();
+
+    const pastTab = await screen.findByRole("tab", { name: /Past/i });
+    expect(pastTab).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tabpanel", { name: "Past hikes" })).toHaveTextContent("Cancelled ·");
+  });
+
   it("shows the error when the hikes cannot be loaded", async () => {
     vi.mocked(getMyHikes).mockRejectedValue(new Error("API error 500"));
 
@@ -193,6 +207,41 @@ describe("MyHikesPage (MH-140)", () => {
     expect(within(pastPanel).getByText(/^Safe arrival confirmed/)).toBeInTheDocument();
   });
 
+  it("cancels an upcoming hike, moves it to Past, and reports the cancellation", async () => {
+    const upcomingHike = hike(12, 2 * DAY, 5 * HOUR, { destination: "Monte Rosa" });
+    const cancelledHike: Hike = {
+      ...upcomingHike,
+      completedAt: new Date().toISOString(),
+      outcome: "CANCELLED",
+    };
+
+    vi.mocked(getMyHikes).mockResolvedValue([upcomingHike]);
+    vi.mocked(completeHike).mockResolvedValue(cancelledHike);
+
+    renderPage();
+
+    const upcomingPanel = await screen.findByRole("tabpanel", { name: "Upcoming hikes" });
+    const cancelButton = within(upcomingPanel).getByRole("button", { name: "Cancel hike" });
+    expect(cancelButton).toHaveClass("bg-red-600");
+    expect(cancelButton.querySelector("svg path")).toHaveAttribute("d", "M6 18L18 6M6 6l12 12");
+    fireEvent.click(cancelButton);
+
+    await waitFor(() => {
+      expect(completeHike).toHaveBeenCalledWith(12);
+    });
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      'Hike cancelled for "Monte Rosa".',
+    );
+    expect(screen.getByText("No upcoming hikes.")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: /Past/i }));
+    const pastPanel = screen.getByRole("tabpanel", { name: "Past hikes" });
+    expect(within(pastPanel).getByText("Monte Rosa")).toBeInTheDocument();
+    expect(within(pastPanel).getByText(/^Cancelled ·/)).toBeInTheDocument();
+    expect(within(pastPanel).queryByRole("button", { name: "Cancel hike" })).not.toBeInTheDocument();
+  });
+
   it("shows an inline error when confirming safe arrival fails (MH-22)", async () => {
     vi.mocked(getMyHikes).mockResolvedValue([hike(11, -1 * HOUR, 4 * HOUR)]);
     vi.mocked(completeHike).mockRejectedValue(new Error("Hike already completed or cancelled"));
@@ -206,5 +255,41 @@ describe("MyHikesPage (MH-140)", () => {
       "Hike already completed or cancelled",
     );
     expect(screen.getByRole("tabpanel", { name: "Hikes in progress" })).toBeInTheDocument();
+  });
+
+  it("shows a fallback error when cancelling an upcoming hike fails unexpectedly", async () => {
+    vi.mocked(getMyHikes).mockResolvedValue([hike(13, 2 * DAY, 5 * HOUR)]);
+    vi.mocked(completeHike).mockRejectedValue("network unavailable");
+
+    renderPage();
+
+    const upcomingPanel = await screen.findByRole("tabpanel", { name: "Upcoming hikes" });
+    fireEvent.click(within(upcomingPanel).getByRole("button", { name: "Cancel hike" }));
+
+    expect(await within(upcomingPanel).findByRole("alert")).toHaveTextContent("Could not cancel hike");
+  });
+
+  it("shows a fallback error when confirming safe arrival fails unexpectedly", async () => {
+    vi.mocked(getMyHikes).mockResolvedValue([hike(15, -1 * HOUR, 5 * HOUR)]);
+    vi.mocked(completeHike).mockRejectedValue("network unavailable");
+
+    renderPage();
+
+    const inProgressPanel = await screen.findByRole("tabpanel", { name: "Hikes in progress" });
+    fireEvent.click(within(inProgressPanel).getByRole("button", { name: "Hike completed" }));
+
+    expect(await within(inProgressPanel).findByRole("alert")).toHaveTextContent(
+      "Could not confirm safe arrival",
+    );
+  });
+
+  it("shows a fallback message when loading hikes rejects without an Error", async () => {
+    vi.mocked(getMyHikes).mockRejectedValue("network unavailable");
+
+    renderPage();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Could not load your hikes: Unknown error",
+    );
   });
 });

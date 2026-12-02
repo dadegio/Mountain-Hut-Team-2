@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Client } from "@libsql/client";
+import { eq } from "drizzle-orm";
 import { hikesTable, usersTable } from "../../../src/db/schema.ts";
 import { resetTestDatabase } from "../../test-database.ts";
 
@@ -64,6 +65,18 @@ describe("MH-183 overlapping hikes", () => {
   it("does not compare with another hiker's hikes", async () => {
     expect(
       await HikesRepository.findOverlappingHike(2, "2030-06-15T10:00:00Z", "2030-06-15T12:00:00Z"),
+    ).toBeNull();
+  });
+
+  it("does not let a cancelled hike block a new overlapping hike", async () => {
+    const [existing] = await db.select({ id: hikesTable.id })
+      .from(hikesTable);
+    await db.update(hikesTable)
+      .set({ completedAt: "2030-06-14T18:00:00.000Z" })
+      .where(eq(hikesTable.id, existing.id));
+
+    expect(
+      await HikesRepository.findOverlappingHike(1, "2030-06-15T10:00:00Z", "2030-06-15T12:00:00Z"),
     ).toBeNull();
   });
 });

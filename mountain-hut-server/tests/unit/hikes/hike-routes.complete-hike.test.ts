@@ -158,3 +158,25 @@ describe("MH-214 outcome in the hiker's other hike responses", () => {
     expect(response.json()).toEqual({ ...planned, outcome: null });
   });
 });
+
+describe("MH-183 hike registration conflicts", () => {
+  it("returns 409 when the hiker already has an overlapping hike", async () => {
+    vi.mocked(HikesRepository.findOverlappingHike).mockResolvedValueOnce({ id: 8 });
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/hikes",
+      headers: { "x-test-role": "HIKER" },
+      payload: {
+        departureAt: "2030-06-15T08:00:00.000Z",
+        expectedReturnAt: "2030-06-15T16:00:00.000Z",
+        destination: "Monviso",
+        routeDescription: "Via Lago Chiaretto",
+      },
+    });
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toEqual({ error: "You already have a hike registered at this time" });
+    expect(HikesRepository.registerHike).not.toHaveBeenCalled();
+  });
+});

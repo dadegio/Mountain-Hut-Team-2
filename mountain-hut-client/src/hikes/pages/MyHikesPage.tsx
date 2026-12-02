@@ -51,7 +51,13 @@ function HikeCard({
       const updatedHike = await completeHike(hike.id);
       onComplete?.(updatedHike);
     } catch (err) {
-      setCompleteError(err instanceof Error ? err.message : "Could not confirm safe arrival");
+      setCompleteError(
+        err instanceof Error
+          ? err.message
+          : hike.phase === "upcoming"
+            ? "Could not cancel hike"
+            : "Could not confirm safe arrival",
+      );
     } finally {
       setSubmitting(false);
     }
@@ -136,18 +142,26 @@ function HikeCard({
           </p>
         )}
 
-        {hike.phase === "ongoing" && (
+        {(hike.phase === "ongoing" || hike.phase === "upcoming") && (
           <div className="pt-2 space-y-2">
             <button
               type="button"
               disabled={submitting}
-              className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-500 active:bg-violet-700 disabled:opacity-60 disabled:cursor-not-allowed transition-colors cursor-pointer shadow-xs"
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold text-white disabled:opacity-60 disabled:cursor-not-allowed transition-colors cursor-pointer shadow-xs ${
+                hike.phase === "upcoming"
+                  ? "bg-red-600 hover:bg-red-500 active:bg-red-700"
+                  : "bg-violet-600 hover:bg-violet-500 active:bg-violet-700"
+              }`}
               onClick={handleCompleteClick}
             >
-              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M20 6L9 17l-5-5" />
-              </svg>
-              {submitting ? "Saving..." : "Hike completed"}
+              {hike.phase === "upcoming" ? (
+                <Icon name="close" className="w-4 h-4" />
+              ) : (
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M20 6L9 17l-5-5" />
+                </svg>
+              )}
+              {submitting ? "Saving..." : hike.phase === "upcoming" ? "Cancel hike" : "Hike completed"}
             </button>
             {completeError && (
               <p role="alert" className="text-sm text-red-600">
@@ -187,10 +201,15 @@ export default function MyHikesPage() {
       return {
         ...prev,
         ongoing: prev.ongoing.filter((h) => h.id !== updatedHike.id),
+        upcoming: prev.upcoming.filter((h) => h.id !== updatedHike.id),
         past: [updated, ...prev.past], // la inserisce in cima a "Past"
       };
     });
-    setFeedback(`Safe arrival confirmed for "${updatedHike.destination}".`);
+    setFeedback(
+      updatedHike.outcome === "CANCELLED"
+        ? `Hike cancelled for "${updatedHike.destination}".`
+        : `Safe arrival confirmed for "${updatedHike.destination}".`,
+    );
   }
 
   useEffect(() => {
@@ -224,7 +243,7 @@ export default function MyHikesPage() {
           ongoing: [],
           upcoming: [],
           past: [],
-          error: err instanceof Error ? err.message : "Could not load your hikes",
+          error: err instanceof Error ? err.message : "Unknown error",
         });
       });
     return () => {
@@ -357,7 +376,7 @@ export default function MyHikesPage() {
                           key={hike.id}
                           hike={hike}
                           index={index}
-                          onComplete={activeTab === "ongoing" ? handleHikeCompleted : undefined}
+                          onComplete={handleHikeCompleted}
                         />
                       ))}
                     </ul>
