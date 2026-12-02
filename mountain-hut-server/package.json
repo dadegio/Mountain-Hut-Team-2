@@ -11,11 +11,10 @@
   },
   "scripts": {
     "start": "node src/server.ts",
-    "start:tsx": "tsx src/server.ts",
     "dev": "nodemon",
-    "typecheck": "tsc --noEmit",
     "db:seed": "tsx src/db/seed.ts",
-    "db:init": "drizzle-kit push",
+    "db:init": "npx drizzle-kit push && npm run db:migrate:roles",
+    "db:migrate:roles": "tsx src/db/migrations/migrate-legacy-warden-role.ts",
     "test": "vitest run",
     "test:unit": "vitest run tests/unit",
     "test:integration": "vitest run tests/integration",

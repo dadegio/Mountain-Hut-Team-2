@@ -28,5 +28,5 @@ export function requireRole(
   };
 }
 
-export const requireStaff = requireRole(["EMPLOYEE", "MANAGER"]);
+export const requireStaff = requireRole(["EMPLOYEE", "WARDEN"]);
 export const requireHiker = requireRole(["HIKER"]);

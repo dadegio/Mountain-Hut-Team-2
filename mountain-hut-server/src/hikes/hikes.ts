@@ -1,24 +1,39 @@
 import { and, asc, desc, eq, gt, isNull, lt } from "drizzle-orm";
 import { db } from "#src/db/database";
-import { hikesTable, usersTable } from "#src/db/schema";
+import {
+  hikesTable,
+  scheduledNotificationsTable,
+  usersTable,
+} from "#src/db/schema";
 import type { RegisterHikeInput } from "#src/hikes/hike-schema";
+import { buildOverdueNotificationJobs } from "#src/hikes/overdue-notifications";
 
 export class HikesRepository {
   /** Only the authenticated user's id may be used; never trust a client userId. */
   static async registerHike(userId: number, input: RegisterHikeInput) {
-    const [hike] = await db
-      .insert(hikesTable)
-      .values({
-        userId,
-        departureAt: new Date(input.departureAt).toISOString(),
-        expectedReturnAt: new Date(input.expectedReturnAt).toISOString(),
-        destination: input.destination,
-        routeDescription: input.routeDescription,
-        intermediatePoints: input.intermediatePoints ?? [],
-        emergencyContactPhone: input.emergencyContactPhone ?? null,
-      })
-      .returning();
-    return hike;
+    return db.transaction(async (tx) => {
+      const [hike] = await tx
+        .insert(hikesTable)
+        .values({
+          userId,
+          departureAt: new Date(input.departureAt).toISOString(),
+          expectedReturnAt: new Date(input.expectedReturnAt).toISOString(),
+          destination: input.destination,
+          routeDescription: input.routeDescription,
+          intermediatePoints: input.intermediatePoints ?? [],
+          emergencyContactPhone: input.emergencyContactPhone ?? null,
+        })
+        .returning();
+
+      await tx
+        .insert(scheduledNotificationsTable)
+        .values(
+          buildOverdueNotificationJobs(hike.id, hike.expectedReturnAt),
+        )
+        .onConflictDoNothing();
+
+      return hike;
+    });
   }
 
   /**

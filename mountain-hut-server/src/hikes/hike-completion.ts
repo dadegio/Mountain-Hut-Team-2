@@ -35,9 +35,8 @@ export async function completeHike(
   userId: number,
   now: Date = new Date(),
 ): Promise<CompleteHikeResult> {
-  // One conditional update: of two requests sent together (a double click)
-  // only one can change the row, and the other one gets "already-completed"
-  const [updated] = await db.update(hikesTable)
+  const [updated] = await db
+    .update(hikesTable)
     .set({ completedAt: now.toISOString() })
     .where(and(
       eq(hikesTable.id, hikeId),
@@ -47,8 +46,8 @@ export async function completeHike(
     .returning();
   if (updated) return { status: "completed", hike: withOutcome(updated) };
 
-  // Nothing changed: find out why
-  const [hike] = await db.select({ userId: hikesTable.userId })
+  const [hike] = await db
+    .select({ userId: hikesTable.userId })
     .from(hikesTable)
     .where(eq(hikesTable.id, hikeId))
     .limit(1);

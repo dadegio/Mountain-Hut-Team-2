@@ -19,7 +19,7 @@ export const hikeRoutes: FastifyPluginAsync = async (server) => {
         tags: ["Hikes"],
         summary: "List hikes for hut staff",
         description:
-          "Roles: `EMPLOYEE`, `MANAGER`. Ordered by expected return; includes hiker contact details.",
+          "Roles: `EMPLOYEE`, `WARDEN`. Ordered by expected return; includes hiker contact details.",
       },
     },
     async (_request, reply) => {
@@ -38,7 +38,7 @@ export const hikeRoutes: FastifyPluginAsync = async (server) => {
         summary: "List my registered hikes",
         description:
           "Roles: `HIKER`. The account is determined from the session, not request parameters. " +
-          "Each hike has `completedAt` and `outcome` (`COMPLETED`, `CANCELLED`, or null while not confirmed).",
+            "Each hike has `completedAt` and `outcome` (`COMPLETED`, `CANCELLED`, or null while not confirmed).",
       },
     },
     async (request, reply) => {
@@ -88,7 +88,6 @@ export const hikeRoutes: FastifyPluginAsync = async (server) => {
     },
   );
 
-  // MH-22: the hiker confirms the safe arrival (or cancels the hike before departure)
   typed.patch(
     "/:id/complete",
     {

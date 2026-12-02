@@ -1,4 +1,4 @@
-export const USER_TYPES = ["HIKER", "EMPLOYEE", "MANAGER", "TEMPORARY"] as const;
+export const USER_TYPES = ["HIKER", "EMPLOYEE", "WARDEN", "TEMPORARY"] as const;
 export type UserType = (typeof USER_TYPES)[number];
 
 export interface User {

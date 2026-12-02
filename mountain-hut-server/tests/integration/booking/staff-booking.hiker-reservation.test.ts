@@ -62,7 +62,7 @@ const emails: Record<number, string> = {
   1: "mario.hiker@example.com",
   2: "giulia.hiker@example.com",
   3: "staff.employee@example.com",
-  4: "manager.admin@example.com",
+  4: "warden.admin@example.com",
   5: "colleague.staff@example.com",
 };
 
@@ -163,8 +163,8 @@ async function resetFixture() {
       email: emails[4],
       passwordHash,
       name: "Anna",
-      surname: "Manager",
-      type: "MANAGER",
+      surname: "Warden",
+      type: "WARDEN",
     },
     {
       id: 5,
@@ -284,10 +284,10 @@ describe("MH-24: Integration tests — Reserve for a hiker (MH-07)", () => {
       expect(slot1After.availableSeats).toBe(8);
     });
 
-    it("MANAGER reserves for a registered HIKER; follows the same lifecycle", async () => {
+    it("WARDEN reserves for a registered HIKER; follows the same lifecycle", async () => {
       const res = await postStaffBooking(
         { hikerId: 2, slotId: 1, partySize: 2 },
-        4, // acting user: Manager (userId 4)
+        4, // acting user: Warden (userId 4)
       );
 
       expect(res.statusCode).toBe(201);
@@ -456,7 +456,7 @@ describe("MH-24: Integration tests — Reserve for a hiker (MH-07)", () => {
     });
 
     it("403: rejects staff attempts to reserve for a beneficiary who is not a HIKER", async () => {
-      // Trying to book for colleague (userId 5, EMPLOYEE) or Manager (userId 4, MANAGER)
+      // Trying to book for colleague (userId 5, EMPLOYEE) or Warden (userId 4, WARDEN)
       const forEmployee = await postStaffBooking({
         hikerId: 5,
         slotId: 1,
@@ -464,12 +464,12 @@ describe("MH-24: Integration tests — Reserve for a hiker (MH-07)", () => {
       });
       expect(forEmployee.statusCode).toBe(403);
 
-      const forManager = await postStaffBooking({
+      const forWarden = await postStaffBooking({
         hikerId: 4,
         slotId: 1,
         partySize: 2,
       });
-      expect(forManager.statusCode).toBe(403);
+      expect(forWarden.statusCode).toBe(403);
 
       expect(await reservationRows()).toHaveLength(0);
     });

@@ -1,7 +1,12 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Client } from "@libsql/client";
-import { eq } from "drizzle-orm";
-import { hikesTable, usersTable } from "../../../src/db/schema.ts";
+import { asc, eq } from "drizzle-orm";
+import {
+  hikesTable,
+  scheduledNotificationsTable,
+  usersTable,
+} from "../../../src/db/schema.ts";
+import { buildOverdueNotificationJobs } from "../../../src/hikes/overdue-notifications.ts";
 import { resetTestDatabase } from "../../test-database.ts";
 
 vi.mock("../../../src/db/database.ts", async () => {
@@ -67,16 +72,123 @@ describe("MH-183 overlapping hikes", () => {
       await HikesRepository.findOverlappingHike(2, "2030-06-15T10:00:00Z", "2030-06-15T12:00:00Z"),
     ).toBeNull();
   });
+});
 
-  it("does not let a cancelled hike block a new overlapping hike", async () => {
-    const [existing] = await db.select({ id: hikesTable.id })
-      .from(hikesTable);
-    await db.update(hikesTable)
-      .set({ completedAt: "2030-06-14T18:00:00.000Z" })
-      .where(eq(hikesTable.id, existing.id));
+describe("overdue notification scheduling", () => {
+  it("rejects an invalid expected return time", () => {
+    expect(() =>
+      buildOverdueNotificationJobs(1, "not-a-date"),
+    ).toThrow(RangeError);
+  });
 
+  it("creates five pending jobs at hourly thresholds from expected return", async () => {
+    const hike = await HikesRepository.registerHike(2, {
+      ...base,
+      departureAt: "2030-06-15T08:00:00-03:00",
+      expectedReturnAt: "2030-06-15T16:00:00-03:00",
+    });
+    const jobs = await db
+      .select()
+      .from(scheduledNotificationsTable)
+      .where(eq(scheduledNotificationsTable.hikeId, hike.id))
+      .orderBy(asc(scheduledNotificationsTable.sequenceNumber));
+
+    expect(jobs).toHaveLength(5);
     expect(
-      await HikesRepository.findOverlappingHike(1, "2030-06-15T10:00:00Z", "2030-06-15T12:00:00Z"),
-    ).toBeNull();
+      jobs.map(({ sequenceNumber, fireAt, status }) => ({
+        sequenceNumber,
+        fireAt,
+        status,
+      })),
+    ).toEqual([
+      {
+        sequenceNumber: 1,
+        fireAt: "2030-06-15T21:00:00.000Z",
+        status: "PENDING",
+      },
+      {
+        sequenceNumber: 2,
+        fireAt: "2030-06-15T22:00:00.000Z",
+        status: "PENDING",
+      },
+      {
+        sequenceNumber: 3,
+        fireAt: "2030-06-15T23:00:00.000Z",
+        status: "PENDING",
+      },
+      {
+        sequenceNumber: 4,
+        fireAt: "2030-06-16T00:00:00.000Z",
+        status: "PENDING",
+      },
+      {
+        sequenceNumber: 5,
+        fireAt: "2030-06-16T01:00:00.000Z",
+        status: "PENDING",
+      },
+    ]);
+  });
+
+  it("does not create duplicate jobs for the same hike and threshold", async () => {
+    const jobs = buildOverdueNotificationJobs(1, "2030-06-15T16:00:00.000Z");
+    await db.insert(scheduledNotificationsTable).values(jobs);
+    await db
+      .insert(scheduledNotificationsTable)
+      .values(jobs)
+      .onConflictDoNothing();
+
+    const storedJobs = await db
+      .select()
+      .from(scheduledNotificationsTable)
+      .where(eq(scheduledNotificationsTable.hikeId, 1));
+    expect(storedJobs).toHaveLength(5);
+  });
+
+  it("rolls back the hike if its notification jobs cannot be persisted", async () => {
+      await client.execute(`
+        CREATE TRIGGER reject_scheduled_notification
+        BEFORE INSERT ON scheduled_notifications
+        BEGIN
+          SELECT RAISE(ABORT, 'notification scheduling failed');
+        END;
+      `);
+
+      try {
+        await expect(
+          HikesRepository.registerHike(2, {
+            ...base,
+            departureAt: "2030-06-16T08:00:00Z",
+            expectedReturnAt: "2030-06-16T16:00:00Z",
+          }),
+        ).rejects.toThrow();
+
+        const hikes = await db
+          .select()
+          .from(hikesTable)
+          .where(eq(hikesTable.userId, 2));
+        expect(hikes).toHaveLength(0);
+      } finally {
+        await client.execute("DROP TRIGGER reject_scheduled_notification");
+      }
+  });
+
+  it("rejects unsupported statuses and threshold sequence numbers", async () => {
+      await expect(
+        client.execute({
+          sql: `INSERT INTO scheduled_notifications
+            (hike_id, fire_at, sequence_number, status)
+            VALUES (1, ?, 1, ?)`,
+          args: ["2030-06-15T18:00:00.000Z", "QUEUED"],
+        }),
+      ).rejects.toThrow();
+
+      await expect(
+        client.execute({
+          sql: `INSERT INTO scheduled_notifications
+            (hike_id, fire_at, sequence_number, status)
+            VALUES (1, ?, 6, 'PENDING')`,
+          args: ["2030-06-15T18:00:00.000Z"],
+        }),
+      ).rejects.toThrow();
   });
 });

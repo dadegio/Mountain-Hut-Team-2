@@ -52,7 +52,7 @@ export default function RegisterPage() {
         email: email.trim(),
         phoneNumber: phone.trim(),
         password,
-        type: 'HIKER', // only hikers sign up themselves; staff accounts are created by a manager
+        type: 'HIKER', // only hikers sign up themselves; staff accounts are created by a warden
       })
       // registering doesn't start a session, so log in right away
       await login(email.trim(), password)

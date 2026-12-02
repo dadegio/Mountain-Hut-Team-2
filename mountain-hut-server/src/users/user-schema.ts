@@ -30,7 +30,7 @@ const contactFields = z.object({
 
 export const standardUserCreationSchema = contactFields.extend({
   password: z.string().min(8, "Password must be at least 8 characters long"),
-  type: z.enum(["HIKER", "EMPLOYEE", "MANAGER"]),
+  type: z.enum(["HIKER", "EMPLOYEE", "WARDEN"]),
 });
 
 export const temporaryUserCreationSchema = contactFields.extend({
@@ -64,7 +64,7 @@ const standardUserSchema = z.object({
   ...baseUser,
   email: z.string(),
   surname: z.string(),
-  type: z.enum(["HIKER", "EMPLOYEE", "MANAGER", "TEMPORARY"]),
+  type: z.enum(["HIKER", "EMPLOYEE", "WARDEN", "TEMPORARY"]),
   temporaryPassword: z.string().optional(),
 });
 
