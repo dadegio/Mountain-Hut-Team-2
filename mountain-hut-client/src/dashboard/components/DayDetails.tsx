@@ -2,20 +2,20 @@ import { Link } from "react-router";
 import Icon from "../../shared/components/Icon.tsx";
 import OccupancyBar from "../../shared/components/OccupancyBar.tsx";
 import { formatDay } from "../../shared/utils/date.ts";
-import type { OccupancySlot } from "../types/occupancy.ts";
+import type { DataState, OccupancySlot } from "../types/occupancy.ts";
 import { STATUS_STYLE, occupancyOf } from "../utils/occupancy.ts";
 
 interface DayDetailsProps {
   date: string;
   slots: OccupancySlot[];
-  loading: boolean;
+  state: DataState;
 }
 
 // Afternoon slots and later get a moon, earlier ones a sun (same as Manage slots)
 const isEvening = (from: string) => Number(from.slice(0, 2)) >= 16;
 
 // Every slot of the selected day, with booked and available seats per slot and per table
-export default function DayDetails({ date, slots, loading }: DayDetailsProps) {
+export default function DayDetails({ date, slots, state }: DayDetailsProps) {
   const day = occupancyOf(slots);
   const style = STATUS_STYLE[day.status];
 
@@ -23,7 +23,7 @@ export default function DayDetails({ date, slots, loading }: DayDetailsProps) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-semibold text-stone-900">{formatDay(date)}</h2>
-        {!loading && (
+        {state === "ready" && (
           <span className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-white px-2.5 py-1 text-sm font-medium text-stone-700">
             <span className={`w-2 h-2 rounded-full ${style.dot}`} aria-hidden="true" />
             {style.label}
@@ -31,10 +31,17 @@ export default function DayDetails({ date, slots, loading }: DayDetailsProps) {
         )}
       </div>
 
-      {loading ? (
+      {state === "loading" ? (
         <div className="flex items-center gap-3 py-6 text-stone-500">
           <span className="w-5 h-5 rounded-full border-2 border-green-600 border-t-transparent animate-spin" aria-hidden="true" />
           <p>Loading…</p>
+        </div>
+      ) : state === "error" ? (
+        // Never "No slots" here: we do not know which slots the day has
+        <div className="flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-stone-300 bg-stone-50 px-6 py-8 text-center text-stone-500">
+          <Icon name="warning" className="w-6 h-6 text-stone-400" />
+          <p>Occupancy not available</p>
+          <p className="text-sm text-stone-400">The slots could not be loaded. Use “Try again” above.</p>
         </div>
       ) : slots.length === 0 ? (
         <div className="flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-stone-300 bg-stone-50 px-6 py-8 text-center text-stone-500">

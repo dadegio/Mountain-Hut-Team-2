@@ -27,3 +27,7 @@ export interface Occupancy {
 }
 
 export type CalendarView = "month" | "week";
+
+// Whether the slots of the period are loading, failed to load, or can be shown.
+// On "error" nothing about occupancy is shown: an empty list would look like "No slots"
+export type DataState = "loading" | "error" | "ready";

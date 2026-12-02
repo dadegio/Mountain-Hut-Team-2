@@ -1,20 +1,20 @@
 import OccupancyBar from "../../shared/components/OccupancyBar.tsx";
-import type { OccupancySlot } from "../types/occupancy.ts";
+import type { DataState, OccupancySlot } from "../types/occupancy.ts";
 import { WEEKDAY_NAMES, dayOfMonth, weekDays } from "../utils/calendar.ts";
-import { STATUS_STYLE, dayLabel, occupancyOf } from "../utils/occupancy.ts";
+import { STATUS_STYLE, dayCellStyle, dayLabel, occupancyOf } from "../utils/occupancy.ts";
 
 interface WeekCalendarProps {
   selected: string; // the week shown is the week of this day
   today: string;
   byDate: Map<string, OccupancySlot[]>;
-  loading: boolean;
+  state: DataState;
   onSelect: (date: string) => void;
 }
 
 // One column per day, with every slot and its booked seats
-export default function WeekCalendar({ selected, today, byDate, loading, onSelect }: WeekCalendarProps) {
+export default function WeekCalendar({ selected, today, byDate, state, onSelect }: WeekCalendarProps) {
   return (
-    <div className="grid gap-2 md:grid-cols-7" aria-busy={loading}>
+    <div className="grid gap-2 md:grid-cols-7" aria-busy={state === "loading"}>
       {weekDays(selected).map((date, i) => {
         const slots = byDate.get(date) ?? [];
         const day = occupancyOf(slots);
@@ -27,10 +27,10 @@ export default function WeekCalendar({ selected, today, byDate, loading, onSelec
             key={date}
             type="button"
             aria-pressed={isSelected}
-            aria-label={dayLabel(date, byDate.get(date), loading)}
+            aria-label={dayLabel(date, byDate.get(date), state)}
             onClick={() => onSelect(date)}
             className={`flex md:min-h-64 flex-col gap-2 rounded-lg border p-2 text-left transition-all cursor-pointer hover:shadow-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-green-600 ${
-              loading ? "bg-white border-stone-200 animate-pulse" : style.cell
+              dayCellStyle(state, day.status)
             } ${isSelected ? "ring-2 ring-green-700 shadow-md" : ""}`}
           >
             <span className="flex items-center justify-between gap-1">
@@ -44,10 +44,10 @@ export default function WeekCalendar({ selected, today, byDate, loading, onSelec
                   {dayOfMonth(date)}
                 </span>
               </span>
-              {!loading && <span className={`w-2 h-2 rounded-full ${style.dot}`} aria-hidden="true" />}
+              {state === "ready" && <span className={`w-2 h-2 rounded-full ${style.dot}`} aria-hidden="true" />}
             </span>
 
-            {!loading &&
+            {state === "ready" &&
               (slots.length === 0 ? (
                 <span className="text-xs text-stone-400">No slots</span>
               ) : (
