@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dayLabel, occupancyOf, slotsByDate } from '../../../src/dashboard/utils/occupancy.ts'
+import { STATUS_STYLE, dayCellStyle, dayLabel, occupancyOf, slotsByDate } from '../../../src/dashboard/utils/occupancy.ts'
 import type { OccupancySlot } from '../../../src/dashboard/types/occupancy.ts'
 
 function slot(overrides: Partial<OccupancySlot> = {}): OccupancySlot {
@@ -71,10 +71,16 @@ describe('occupancy of slots and days', () => {
 
   it('describes a day for screen readers', () => {
     // Node and browsers differ on the comma after the weekday
-    expect(dayLabel('2026-12-15', [withBooked(2, 2)], false)).toMatch(
+    expect(dayLabel('2026-12-15', [withBooked(2, 2)], 'ready')).toMatch(
       /^Tuesday,? 15 December 2026: Partly booked, 1 slot, 4 of 6 seats booked$/,
     )
-    expect(dayLabel('2026-12-15', undefined, false)).toMatch(/^Tuesday,? 15 December 2026: No slots$/)
-    expect(dayLabel('2026-12-15', undefined, true)).toMatch(/^Tuesday,? 15 December 2026: loading$/)
+    expect(dayLabel('2026-12-15', undefined, 'ready')).toMatch(/^Tuesday,? 15 December 2026: No slots$/)
+    expect(dayLabel('2026-12-15', undefined, 'loading')).toMatch(/^Tuesday,? 15 December 2026: loading$/)
+  })
+
+  it('never says "No slots" when the slots could not be loaded', () => {
+    expect(dayLabel('2026-12-15', undefined, 'error')).toMatch(/^Tuesday,? 15 December 2026: occupancy not available$/)
+    expect(dayCellStyle('error', 'no-slots')).not.toBe(STATUS_STYLE['no-slots'].cell)
+    expect(dayCellStyle('ready', 'full')).toBe(STATUS_STYLE.full.cell)
   })
 })

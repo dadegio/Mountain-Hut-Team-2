@@ -167,17 +167,79 @@ describe('EmployeeDashboardPage', () => {
     expect(getOccupancy).toHaveBeenLastCalledWith('2026-12-21', '2026-12-27')
   })
 
-  it('shows the error and loads again on request', async () => {
+  it('on error shows no occupancy at all, then loads again on request', async () => {
     const user = userEvent.setup()
     vi.mocked(getOccupancy).mockRejectedValueOnce(new Error('Network down'))
     renderPage()
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the slots: Network down')
 
+    // The slots are unknown, not missing: nothing may say "No slots" (review of PR #92)
+    expect(screen.queryAllByRole('button', { name: /No slots/ })).toHaveLength(0)
+    expect(screen.getAllByRole('button', { name: /: occupancy not available$/ })).toHaveLength(35)
+    const details = screen.getByRole('region', { name: 'Selected day' })
+    expect(within(details).getByText('Occupancy not available')).toBeInTheDocument()
+    expect(within(details).queryByText('No slots on this day')).not.toBeInTheDocument()
+    expect(within(details).queryByRole('link', { name: 'Create one in Manage slots' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/This month:/)).not.toBeInTheDocument()
+
     await user.click(screen.getByRole('button', { name: 'Try again' }))
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
     expect(getOccupancy).toHaveBeenCalledTimes(2)
     expect(await screen.findByRole('list', { name: 'Slots of the day' })).toBeInTheDocument()
+    expect(day('Friday 18 December 2026: No slots')).toBeInTheDocument()
+  })
+
+  it('on error the week view does not say "No slots" either', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getOccupancy).mockRejectedValue(new Error('Network down'))
+    renderPage()
+    await screen.findByRole('alert')
+
+    await user.click(screen.getByRole('button', { name: 'Week' }))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(within(day('Friday 18 December 2026')).queryByText('No slots')).not.toBeInTheDocument()
+    expect(screen.queryAllByRole('button', { name: /No slots/ })).toHaveLength(0)
+  })
+
+  it('refreshes the period, keeping the current data until the new one arrives', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByRole('list', { name: 'Slots of the day' })
+    expect(screen.getByText('Updated at 10:00')).toBeInTheDocument()
+
+    // Five minutes later a hiker has booked the last seats of the 17th
+    let answer!: (slots: OccupancySlot[]) => void
+    vi.mocked(getOccupancy).mockReturnValueOnce(new Promise((resolve) => { answer = resolve }))
+    vi.setSystemTime(new Date(2026, 11, 15, 10, 5))
+    await user.click(screen.getByRole('button', { name: 'Refresh occupancy' }))
+
+    expect(getOccupancy).toHaveBeenCalledTimes(2)
+    expect(getOccupancy).toHaveBeenLastCalledWith('2026-11-30', '2027-01-03')
+    expect(screen.getByRole('button', { name: 'Refresh occupancy' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Refresh occupancy' })).toHaveTextContent('Refreshing…')
+    // no loading placeholders: the old data stays on screen
+    expect(day('Thursday 17 December 2026: No bookings yet')).toBeInTheDocument()
+
+    answer(SLOTS.map((s) => (s.id === 5 ? slot(5, '2026-12-17', '12:00', '14:00', [['T1', 2, 2]]) : s)))
+
+    expect(await screen.findByRole('button', { name: dayName('Thursday 17 December 2026: Full') })).toBeInTheDocument()
+    expect(screen.getByText('Updated at 10:05')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Refresh occupancy' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Refresh occupancy' })).toHaveTextContent('Refresh')
+  })
+
+  it('a failed refresh shows the error instead of the old data', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByRole('list', { name: 'Slots of the day' })
+
+    vi.mocked(getOccupancy).mockRejectedValueOnce(new Error('Network down'))
+    await user.click(screen.getByRole('button', { name: 'Refresh occupancy' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Network down')
+    expect(screen.queryAllByRole('button', { name: /Partly booked|No slots/ })).toHaveLength(0)
+    expect(screen.getByRole('button', { name: 'Refresh occupancy' })).toBeEnabled()
   })
 
   it('links to the other staff pages', () => {

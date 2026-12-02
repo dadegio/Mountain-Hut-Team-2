@@ -1,5 +1,5 @@
 import { formatDay } from "../../shared/utils/date.ts";
-import type { Occupancy, OccupancySlot, OccupancyStatus } from "../types/occupancy.ts";
+import type { DataState, Occupancy, OccupancySlot, OccupancyStatus } from "../types/occupancy.ts";
 
 // Booked seats of a slot, never more than its seats
 function bookedSeats(slot: OccupancySlot): number {
@@ -36,8 +36,9 @@ export function slotsByDate(slots: OccupancySlot[]): Map<string, OccupancySlot[]
 
 // Text read by screen readers for one day, e.g.
 // "Tuesday 1 December 2026: Partly booked, 2 slots, 10 of 24 seats booked"
-export function dayLabel(date: string, slots: OccupancySlot[] | undefined, loading: boolean): string {
-  if (loading) return `${formatDay(date)}: loading`;
+export function dayLabel(date: string, slots: OccupancySlot[] | undefined, state: DataState): string {
+  if (state === "loading") return `${formatDay(date)}: loading`;
+  if (state === "error") return `${formatDay(date)}: occupancy not available`;
   const day = occupancyOf(slots ?? []);
   const status = STATUS_STYLE[day.status].label;
   if (!slots || slots.length === 0) return `${formatDay(date)}: ${status}`;
@@ -52,3 +53,11 @@ export const STATUS_STYLE: Record<OccupancyStatus, { label: string; cell: string
   "partly-booked": { label: "Partly booked", cell: "bg-amber-50 border-amber-300", dot: "bg-amber-500" },
   full: { label: "Full", cell: "bg-red-50 border-red-300", dot: "bg-red-500" },
 };
+
+// Background and border of a calendar day: neutral while loading or when the
+// slots could not be loaded, so an error never looks like "No slots"
+export function dayCellStyle(state: DataState, status: OccupancyStatus): string {
+  if (state === "loading") return "bg-white border-stone-200 animate-pulse";
+  if (state === "error") return "bg-white border-dashed border-stone-300";
+  return STATUS_STYLE[status].cell;
+}
