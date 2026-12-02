@@ -7,9 +7,8 @@ import {
   timeSlotTable,
 } from "../db/schema.ts";
 import {
-  isPastDate,
+  isPastSlot,
   slotsOverlap,
-  todayString,
   totalSeats,
 } from "./slot-rules.ts";
 import { MenuRepository } from "#src/menus/menu-repository";
@@ -111,8 +110,12 @@ export async function getSlot(id: number) {
 export async function createSlot(input: CreateSlotInput, now = new Date()) {
   const { date, from, to, tableIds, menuIds } = input;
 
-  if (isPastDate(date, todayString(now))) {
+  if (isPastSlot(date, from, now)) {
     throw new SlotError(400, "Cannot create a slot in the past");
+  }
+
+  if (new Set(menuIds).size !== menuIds.length) {
+    throw new SlotError(400, "menuIds must not contain duplicates");
   }
 
   // "immediate" takes the write lock up front, so two requests cannot

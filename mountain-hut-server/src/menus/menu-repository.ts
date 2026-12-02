@@ -1,4 +1,4 @@
-import { eq, inArray, type InferSelectModel } from "drizzle-orm";
+import { and, eq, inArray, ne, type InferSelectModel } from "drizzle-orm";
 
 import { db } from "#src/db/database";
 import {
@@ -8,6 +8,16 @@ import {
   type MenuType,
 } from "#src/db/schema";
 import type { Dish } from "#src/menus/dishes/dish-repository";
+
+export class MenuError extends Error {
+  readonly statusCode: 400 | 409;
+
+  constructor(statusCode: 400 | 409, message: string) {
+    super(message);
+    this.name = "MenuError";
+    this.statusCode = statusCode;
+  }
+}
 
 export type Menu = InferSelectModel<typeof menusTable>;
 
@@ -65,7 +75,37 @@ export class MenuRepository {
     type: MenuType,
     dishIds: number[],
   ): Promise<number> {
+    if (new Set(dishIds).size !== dishIds.length) {
+      throw new MenuError(400, "Duplicate dish IDs are not allowed");
+    }
+
     return await db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select({ id: menusTable.id })
+        .from(menusTable)
+        .where(eq(menusTable.name, name))
+        .limit(1);
+
+      if (existing) {
+        throw new MenuError(409, "A menu with this name already exists");
+      }
+
+      if (dishIds.length > 0) {
+        const existingDishes = await tx
+          .select({ id: dishesTable.id })
+          .from(dishesTable)
+          .where(inArray(dishesTable.id, dishIds));
+
+        const existingDishIds = new Set(existingDishes.map((d) => d.id));
+        const missingDishes = dishIds.filter((id) => !existingDishIds.has(id));
+        if (missingDishes.length > 0) {
+          throw new MenuError(
+            400,
+            `Dishes not found: ${missingDishes.join(", ")}`,
+          );
+        }
+      }
+
       const [insertedMenu] = await tx
         .insert(menusTable)
         .values({
@@ -98,9 +138,9 @@ export class MenuRepository {
   }
 
   /**
-   * Verifies that the provided menu ids are actual menus saved in the database.
+   * Verifies that the provided menu ids are active (non-canceled) menus saved in the database.
    *
-   * @returns an array containing the ids that don't match any menu saved in the database.
+   * @returns an array containing the ids that don't match any active menu saved in the database.
    *          if all ids are valid, the array is empty.
    */
   static async verifyIds(
@@ -114,7 +154,9 @@ export class MenuRepository {
     const existingMenus = await tx
       .select({ id: menusTable.id })
       .from(menusTable)
-      .where(inArray(menusTable.id, ids));
+      .where(
+        and(inArray(menusTable.id, ids), ne(menusTable.type, "CANCELED")),
+      );
 
     const existingIds = new Set(existingMenus.map((m) => m.id));
     return ids.filter((id) => !existingIds.has(id));

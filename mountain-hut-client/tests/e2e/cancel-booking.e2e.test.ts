@@ -106,6 +106,8 @@ test.describe("MH-08 / MH-110: Cancel a booking E2E", () => {
         response.url().endsWith(`/api/v1/bookings/${bookingId}`),
     );
     await page.getByRole("button", { name: "Delete", exact: true }).click();
+    // MH-180: the booking is deleted only after the confirmation popup
+    await page.getByRole("button", { name: "Yes, delete booking" }).click();
     const cancelResponse = await cancelResponsePromise;
 
     expect(cancelResponse.status()).toBe(200);

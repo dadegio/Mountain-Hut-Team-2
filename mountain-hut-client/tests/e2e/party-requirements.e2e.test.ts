@@ -38,9 +38,10 @@ async function registerAndLoginHiker(page: Page) {
 }
 
 async function pickDate(page: Page, offsetDays: number = 1) {
-  const d = new Date()
+  const now = new Date()
+  const d = new Date(now)
   d.setDate(d.getDate() + offsetDays)
-  if (d.getDate() === 1) {
+  if (d.getMonth() !== now.getMonth() || d.getFullYear() !== now.getFullYear()) {
     await page.getByRole('button', { name: /next month/i }).click()
   }
   await page.locator(`[data-day="${toDateString(d)}"] button`).click()
