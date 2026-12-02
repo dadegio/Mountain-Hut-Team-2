@@ -329,9 +329,15 @@ describe("POST /api/v1/slots", () => {
 
   describe("dates", () => {
     it("allows today", async () => {
-      const res = await createSlot({ date: todayString() });
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date(2026, 10, 30, 8, 0));
+      try {
+        const res = await createSlot({ date: todayString() });
 
-      expect(res.statusCode).toBe(201);
+        expect(res.statusCode).toBe(201);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it("allows a date far in the future", async () => {
@@ -636,12 +642,7 @@ describe("who can create tables and slots", () => {
   });
 
   describe.each([
-    [
-      "a hiker",
-      () => hikerCookie,
-      403,
-      "Only employees and managers can create tables and slots",
-    ],
+    ["a hiker", () => hikerCookie, 403, "Insufficient permissions"],
     ["someone not logged in", () => "", 401, "Authentication required"],
     [
       "someone with an invalid session",

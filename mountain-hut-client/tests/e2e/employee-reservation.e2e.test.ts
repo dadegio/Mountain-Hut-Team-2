@@ -305,15 +305,13 @@ test.describe('as an employee', () => {
   })
 
   test('cannot choose a slot that has ended', async ({ page }) => {
-    const now = hutNow()
-    test.skip(now.minutes < 2, 'The slot of this test has not ended yet')
+    const day = freeDay()
+    await page.clock.install({ time: new Date(`${day}T01:02:00+01:00`) })
 
-    // Another run may have created it already: it is the same slot
-    const res = await postSlot(page, now.date, '00:00', '00:01', 'T3')
-    expect([201, 409]).toContain(res.status())
-    // The page opens on today, and loaded its slots before this one existed
+    const res = await postSlot(page, day, '00:00', '00:01', 'T3')
+    expect(res.status()).toBe(201)
     await page.reload()
-    await chooseDay(page, now.date)
+    await chooseDay(page, day)
 
     await expect(slotTile(page, '00:00–00:01')).toBeDisabled()
     await expect(slotTile(page, '00:00–00:01')).toContainText('Started')
@@ -333,7 +331,7 @@ test.describe('as an employee', () => {
     await pickHiker(page, hiker)
     await reserveButton(page).click()
 
-    await expect(page.getByText(/already have a booking/)).toBeVisible()
+    await expect(page.getByText(/already has a booking/)).toBeVisible()
     await expect(page.getByText('✓ Reservation confirmed')).toHaveCount(0)
     await expect(reserveButton(page)).toBeEnabled()
   })

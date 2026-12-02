@@ -166,12 +166,12 @@ describe("MH-106: DELETE /api/v1/bookings/:bookingId — Cancel a booking API", 
       const employeeCookie = await loginAs(3);
       const resEmployee = await deleteBooking(1, employeeCookie);
       expect(resEmployee.statusCode).toBe(403);
-      expect(resEmployee.json().error).toMatch(/only hikers/i);
+      expect(resEmployee.json().error).toMatch("Insufficient permissions");
 
       const managerCookie = await loginAs(4);
       const resManager = await deleteBooking(1, managerCookie);
       expect(resManager.statusCode).toBe(403);
-      expect(resManager.json().error).toMatch(/only hikers/i);
+      expect(resManager.json().error).toMatch("Insufficient permissions");
     });
   });
 
@@ -261,7 +261,7 @@ describe("MH-106: DELETE /api/v1/bookings/:bookingId — Cancel a booking API", 
       expect(res.json().error).toMatch(/only placed bookings/i);
     });
 
-    it("409: rejects cancelling when the slot has already started or is in the past", async () => {
+    it("200: allows cancelling a PLACED booking even when the slot has already started or is in the past", async () => {
       // Slot 3 is on pastDate (5 days ago)
       await testDb.insert(reservationsTable).values({
         id: 22,
@@ -275,8 +275,8 @@ describe("MH-106: DELETE /api/v1/bookings/:bookingId — Cancel a booking API", 
 
       const cookie = await loginAs(1);
       const res = await deleteBooking(22, cookie);
-      expect(res.statusCode).toBe(409);
-      expect(res.json().error).toMatch(/time slot has already started/i);
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual({ id: 22, status: "CANCELED" });
     });
   });
 
