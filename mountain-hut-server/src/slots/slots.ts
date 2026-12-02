@@ -50,7 +50,7 @@ export class SlotError extends Error {
 
 function toSlotResponse(
   slot: typeof timeSlotTable.$inferSelect,
-  tables: Table[],
+  tables: SlotTable[],
 ) {
   return {
     id: slot.id,
@@ -225,7 +225,10 @@ export async function createSlot(input: CreateSlotInput, now = new Date()) {
           );
       }
 
-      return toSlotResponse(slot, tables);
+      return toSlotResponse(
+        slot,
+        tables.map((table) => ({ ...table, booked: 0 })),
+      );
     },
     { behavior: "immediate" },
   );

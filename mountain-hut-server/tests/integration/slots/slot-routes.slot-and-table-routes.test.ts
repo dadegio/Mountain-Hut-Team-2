@@ -292,7 +292,10 @@ describe("POST /api/v1/slots", () => {
       from: "12:00",
       to: "13:00",
       totalSeats: 6,
-      tables: [T1, T2],
+      tables: [
+        { ...T1, booked: 0 },
+        { ...T2, booked: 0 },
+      ],
     });
   });
 
