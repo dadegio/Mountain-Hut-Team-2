@@ -19,14 +19,14 @@ describe("todayString", () => {
     expect(todayString(new Date(2026, 0, 5))).toBe("2026-01-05");
   });
 
-  it("uses the local date, also right after midnight and late at night", () => {
-    expect(todayString(new Date(2026, 10, 6, 0, 30))).toBe("2026-11-06");
-    expect(todayString(new Date(2026, 10, 6, 23, 30))).toBe("2026-11-06");
+  it("uses the hut date regardless of the server timezone", () => {
+    expect(todayString(new Date("2026-11-05T23:30:00.000Z"))).toBe("2026-11-06");
+    expect(todayString(new Date("2026-11-06T22:30:00.000Z"))).toBe("2026-11-06");
   });
 
   it("uses the current date when no date is given", () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date(2026, 11, 25, 12, 0));
+    vi.setSystemTime(new Date("2026-12-25T11:00:00.000Z"));
 
     expect(todayString()).toBe("2026-12-25");
   });

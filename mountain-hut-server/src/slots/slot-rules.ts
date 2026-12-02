@@ -7,11 +7,22 @@ export interface TimeRange {
   to: string;
 }
 
-// Local date of the server as "YYYY-MM-DD"
+const hutDateFormatter = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Europe/Rome",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+// Date in the hut's timezone as "YYYY-MM-DD"
 export function todayString(now: Date = new Date()): string {
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${now.getFullYear()}-${month}-${day}`;
+  const parts = Object.fromEntries(
+    hutDateFormatter
+      .formatToParts(now)
+      .filter((part) => part.type !== "literal")
+      .map((part) => [part.type, part.value]),
+  );
+  return `${parts.year}-${parts.month}-${parts.day}`;
 }
 
 export function isPastDate(date: string, today: string): boolean {
