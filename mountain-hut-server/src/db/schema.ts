@@ -310,3 +310,26 @@ export const scheduledNotificationDeliveriesTable = sqliteTable(
     ),
   ],
 );
+
+// MH-202: in-app alerts of story MH-24, saved when a scheduled notification fires
+export const overdueNotificationsTable = sqliteTable(
+  "overdue_notifications",
+  {
+    id: int().primaryKey({ autoIncrement: true }),
+    hikeId: int("hike_id")
+      .notNull()
+      .references(() => hikesTable.id, { onDelete: "cascade" }),
+    sequenceNumber: int("sequence_number").notNull(),
+    createdAt: text("created_at").notNull(),
+    // One flag for the whole staff
+    read: int({ mode: "boolean" }).notNull().default(false),
+  },
+  (t) => [
+    // A failed email is tried again, but its alert must appear only once
+    unique().on(t.hikeId, t.sequenceNumber),
+    check(
+      "overdue_notifications_sequence_check",
+      sql`${t.sequenceNumber} BETWEEN 1 AND 5`,
+    ),
+  ],
+);
