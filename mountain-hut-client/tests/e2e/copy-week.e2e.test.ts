@@ -5,6 +5,7 @@ import {
   type APIRequestContext,
   type Page,
 } from "@playwright/test";
+import { uniquePhone } from "./test-data.ts";
 
 // From the backend seed, see the server README
 const EMPLOYEE = {
@@ -72,7 +73,7 @@ async function bookAsNewHiker(
       password,
       name: "E2E",
       surname: "Hiker",
-      phoneNumber: "+393330000000",
+      phoneNumber: uniquePhone(),
     },
   });
   expect(registered.status()).toBe(201);
