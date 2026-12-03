@@ -10,7 +10,6 @@ export interface Hike {
   routeDescription: string;
   intermediatePoints: string[];
   emergencyContactPhone: string | null;
-  completedAt: string | null;
   createdAt: string;
   completedAt?: string | null;
   outcome?: HikeOutcome | null;
