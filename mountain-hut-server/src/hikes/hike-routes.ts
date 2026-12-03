@@ -1,12 +1,19 @@
 import type { FastifyPluginAsync } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { StatusCodes } from "http-status-codes";
+import { z } from "zod";
 
 import { requireHiker, requireStaff } from "#src/shared/hooks/require-role";
 import { validateHikeChronology } from "#src/hikes/hike-validation";
-import { hikeParamsSchema, registerHikeSchema } from "#src/hikes/hike-schema";
+import {
+  hikeParamsSchema,
+  overdueNotificationReadSchema,
+  overdueNotificationSchema,
+  registerHikeSchema,
+} from "#src/hikes/hike-schema";
 import { HikesRepository } from "#src/hikes/hikes";
 import { completeHike, withOutcome } from "#src/hikes/hike-completion";
+import { OverdueNotificationRepository } from "#src/hikes/overdue-notification-repository";
 
 export const hikeRoutes: FastifyPluginAsync = async (server) => {
   const typed = server.withTypeProvider<ZodTypeProvider>();
@@ -118,6 +125,60 @@ export const hikeRoutes: FastifyPluginAsync = async (server) => {
         case "completed":
           return reply.status(StatusCodes.OK).send(result.hike);
       }
+    },
+  );
+
+  // MH-204: staff-only overdue hike alerts (unread & not yet completed)
+  typed.get(
+    "/overdue-notifications",
+    {
+      preHandler: requireStaff,
+      schema: {
+        tags: ["Hikes"],
+        summary: "List unread overdue hike notifications",
+        description:
+          "Roles: `EMPLOYEE`, `WARDEN`. Returns unread in-app overdue alerts for hikes that are still active (not completed or cancelled), newest first.",
+        operationId: "listUnreadOverdueNotifications",
+        response: {
+          [StatusCodes.OK]: z.array(overdueNotificationSchema),
+        },
+      },
+    },
+    async (_request, reply) => {
+      const alerts = await OverdueNotificationRepository.listUnread();
+      return reply.status(StatusCodes.OK).send(alerts);
+    },
+  );
+
+  typed.patch(
+    "/overdue-notifications/:id/read",
+    {
+      preHandler: requireStaff,
+      schema: {
+        tags: ["Hikes"],
+        summary: "Mark an overdue hike notification as read",
+        description:
+          "Roles: `EMPLOYEE`, `WARDEN`. Marks a single overdue notification as read for all staff.",
+        operationId: "markOverdueNotificationRead",
+        params: hikeParamsSchema,
+        response: {
+          [StatusCodes.OK]: overdueNotificationReadSchema,
+          [StatusCodes.NOT_FOUND]: z.object({ error: z.string() }),
+        },
+      },
+    },
+    async (request, reply) => {
+      const updated = await OverdueNotificationRepository.markAsRead(
+        request.params.id,
+      );
+      if (!updated) {
+        return reply
+          .status(StatusCodes.NOT_FOUND)
+          .send({ error: "Overdue notification not found" });
+      }
+      return reply
+        .status(StatusCodes.OK)
+        .send({ id: request.params.id, read: true });
     },
   );
 };
