@@ -1,3 +1,4 @@
+import type { Client } from "@libsql/client";
 import Fastify, { type FastifyRequest } from "fastify";
 import {
   serializerCompiler,
@@ -6,7 +7,6 @@ import {
 import {
   afterAll,
   afterEach,
-  beforeAll,
   beforeEach,
   describe,
   expect,
@@ -14,58 +14,29 @@ import {
   vi,
 } from "vitest";
 import * as schema from "../../../src/db/schema.ts";
+import { resetTestDatabase } from "../../test-database.ts";
 
 vi.mock("../../../src/db/database.ts", async () => {
-  const { drizzle } = await import("drizzle-orm/libsql");
-  return { db: drizzle(":memory:") };
+  const { createIsolatedTestDatabase } = await import("../../test-database.ts");
+  const { db, client, cleanup } = createIsolatedTestDatabase();
+  return { db, __overdueTestClient: client, __overdueTestCleanup: cleanup };
 });
 
-import { db as testDb } from "../../../src/db/database.ts";
+const {
+  db: testDb,
+  __overdueTestClient: client,
+  __overdueTestCleanup: cleanup,
+} = (await import("../../../src/db/database.ts")) as unknown as {
+  db: typeof import("../../../src/db/database.ts")["db"];
+  __overdueTestClient: Client;
+  __overdueTestCleanup: () => void;
+};
 import { hikeRoutes } from "../../../src/hikes/hike-routes.ts";
 
 let app: ReturnType<typeof Fastify>;
 
-beforeAll(async () => {
-  await testDb.$client.executeMultiple(`
-    PRAGMA foreign_keys = ON;
-    CREATE TABLE users (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      email TEXT UNIQUE,
-      password_hash TEXT,
-      name TEXT NOT NULL,
-      surname TEXT,
-      phone_number TEXT,
-      notes TEXT,
-      emergency_contact TEXT,
-      type TEXT NOT NULL DEFAULT 'HIKER'
-    );
-    CREATE TABLE hikes (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      departure_at TEXT NOT NULL,
-      expected_return_at TEXT NOT NULL,
-      completed_at TEXT,
-      destination TEXT NOT NULL,
-      route_description TEXT NOT NULL,
-      intermediate_points TEXT NOT NULL DEFAULT '[]',
-      emergency_contact_phone TEXT,
-      created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
-    );
-    CREATE TABLE overdue_notifications (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      hike_id INTEGER NOT NULL REFERENCES hikes(id) ON DELETE CASCADE,
-      sequence_number INTEGER NOT NULL,
-      created_at TEXT NOT NULL,
-      read INTEGER NOT NULL DEFAULT 0,
-      UNIQUE(hike_id, sequence_number)
-    );
-  `);
-});
-
 beforeEach(async () => {
-  await testDb.delete(schema.overdueNotificationsTable);
-  await testDb.delete(schema.hikesTable);
-  await testDb.delete(schema.usersTable);
+  await resetTestDatabase(client);
 
   await testDb.insert(schema.usersTable).values([
     {
@@ -131,7 +102,8 @@ afterEach(async () => {
 });
 
 afterAll(() => {
-  testDb.$client.close();
+  client.close();
+  cleanup();
 });
 
 describe("MH-204: overdue notifications API", () => {
