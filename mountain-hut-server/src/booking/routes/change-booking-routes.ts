@@ -1,7 +1,13 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { BookingError } from "../services/booking.ts";
-import { changeBooking } from "../services/change-booking.ts";
+import { changeBookingWithDetails } from "../services/change-booking.ts";
+import { hutSlotStartMs } from "../rules/booking-rules.ts";
+import {
+  formatBookingRequirements,
+  sendBookingUpdate,
+} from "../services/booking-notification.ts";
+import { SmtpEmailSender, type EmailSender } from "../../notifications/sender.ts";
 import { requireHiker } from "#src/shared/hooks/require-role";
 
 const changeSchema = z
@@ -22,7 +28,11 @@ const changeSchema = z
     },
   );
 
-export async function changeBookingRoutes(app: FastifyInstance) {
+export async function changeBookingRoutes(
+  app: FastifyInstance,
+  options: { emailSender?: EmailSender } = {},
+) {
+  const mailSender = options.emailSender ?? new SmtpEmailSender();
   app.patch(
     "/bookings/:bookingId",
     {
@@ -69,11 +79,34 @@ new slot must still start at least 2 hours later.`,
       }
 
       try {
-        const result = await changeBooking({
+        const {
+          booking: result,
+          slot,
+          allergens,
+          hasChanges,
+        } = await changeBookingWithDetails({
           ...parsed.data,
           bookingId,
           userId: request.user!.id,
         });
+
+        // The database transaction has already committed. SMTP is best effort.
+        if (hasChanges && request.user!.email) {
+          try {
+            void sendBookingUpdate(mailSender, request.user!.email, {
+              reference: `MH-${result.bookingId}`,
+              hikerName: `${request.user!.name} ${request.user!.surname ?? ""}`.trim(),
+              slotStart: new Date(hutSlotStartMs(slot.date, slot.from)),
+              slotEnd: new Date(hutSlotStartMs(slot.date, slot.to)),
+              partySize: result.partySize,
+              requirements: formatBookingRequirements(result.description, allergens),
+            }).catch((err) => {
+              request.log.error({ err, bookingId }, "Failed to send booking update email");
+            });
+          } catch (err) {
+            request.log.error({ err, bookingId }, "Failed to prepare booking update email");
+          }
+        }
         return reply.status(200).send(result);
       } catch (error) {
         if (error instanceof BookingError) {

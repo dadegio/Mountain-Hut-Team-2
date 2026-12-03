@@ -335,7 +335,7 @@ describe("MH-77: Integration tests — Change Booking lifecycle", () => {
     it("returns an internal error when the change service fails unexpectedly", async () => {
       const changeModule = await import("../../../src/booking/services/change-booking.ts");
       const spy = vi
-        .spyOn(changeModule, "changeBooking")
+        .spyOn(changeModule, "changeBookingWithDetails")
         .mockRejectedValueOnce(new Error("Database disconnected"));
 
       try {
