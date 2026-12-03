@@ -1,54 +1,50 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { getDishAllergens } from "../api/menus-api.ts";
+import type { Allergen } from "../../booking/types/booking.ts";
 import { DISH_COURSES, type CreateDishRequest, type Dish, type DishCourse } from "../types/menu.ts";
 import Icon from "../../shared/components/Icon.tsx";
 import { inputBase, primaryButton } from "../../shared/styles.ts";
 
 interface DishFormProps {
-  available: boolean;
   onCreate: (dish: CreateDishRequest) => Promise<Dish>;
   onClose: () => void;
 }
 
-const INGREDIENT_SUGGESTIONS = [
-  "Cheese", "Eggs", "Flour", "Milk", "Mushrooms", "Nuts", "Potato", "Tomato",
-];
-
-export default function DishForm({ available, onCreate, onClose }: DishFormProps) {
+export default function DishForm({ onCreate, onClose }: DishFormProps) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [course, setCourse] = useState<DishCourse>("MAIN");
-  const [ingredients, setIngredients] = useState<string[]>([]);
-  const [choices, setChoices] = useState(INGREDIENT_SUGGESTIONS);
-  const [newIngredient, setNewIngredient] = useState("");
+  const [allergenIds, setAllergenIds] = useState<number[]>([]);
+  const [allergens, setAllergens] = useState<Allergen[]>([]);
+  const [loadingAllergens, setLoadingAllergens] = useState(true);
+  const [allergenError, setAllergenError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    void getDishAllergens().then((items) => {
+      if (active) { setAllergens(items); setAllergenError(null); }
+    }).catch(() => {
+      if (active) setAllergenError("Could not load allergens. Please retry.");
+    }).finally(() => { if (active) setLoadingAllergens(false); });
+    return () => { active = false; };
+  }, [attempt]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  function toggleIngredient(value: string) {
-    setIngredients((current) => current.includes(value)
-      ? current.filter((ingredient) => ingredient !== value)
-      : [...current, value]);
-  }
-
-  function addIngredient() {
-    const ingredient = newIngredient.trim();
-    if (!ingredient) return;
-    const existing = choices.find((value) => value.toLowerCase() === ingredient.toLowerCase());
-    if (existing) {
-      setIngredients((current) => current.includes(existing) ? current : [...current, existing]);
-    } else {
-      setChoices((current) => [...current, ingredient]);
-      setIngredients((current) => [...current, ingredient]);
-    }
-    setNewIngredient("");
+  function toggleAllergen(id: number) {
+    setAllergenIds((current) => current.includes(id)
+      ? current.filter((selected) => selected !== id)
+      : [...current, id]);
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!name.trim() || !available || saving) return;
+    if (!name.trim() || loadingAllergens || allergenError || saving) return;
     setError(null);
     setSaving(true);
     try {
-      await onCreate({ name: name.trim(), description: description.trim() || null, course, ingredients });
+      await onCreate({ name: name.trim(), description: description.trim() || null, course, allergenIds });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save dish");
     } finally {
@@ -72,12 +68,7 @@ export default function DishForm({ available, onCreate, onClose }: DishFormProps
           <Icon name="close" className="w-5 h-5" />
         </button>
       </div>
-      {!available && (
-        <p role="status" className="mb-5 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900">
-          <Icon name="info" className="w-5 h-5 shrink-0" />
-          Preview only. Saving new dishes needs backend POST /dishes and ingredient storage; existing dishes are available for menu creation.
-        </p>
-      )}
+
       <form onSubmit={submit} className="space-y-5">
         <div className="grid gap-5 sm:grid-cols-2">
         <label className="block text-sm font-medium text-stone-700">
@@ -93,26 +84,32 @@ export default function DishForm({ available, onCreate, onClose }: DishFormProps
         </div>
         <label className="block text-sm font-medium text-stone-700">
           Description (optional)
-          <textarea value={description} onChange={(event) => setDescription(event.target.value)} rows={2} className={`mt-1 block w-full ${inputBase}`} />
+          <textarea maxLength={1000} value={description} onChange={(event) => setDescription(event.target.value)} rows={2} className={`mt-1 block w-full ${inputBase}`} />
         </label>
-        <fieldset>
-          <legend className="text-sm font-medium text-stone-700">Ingredients</legend>
+        <fieldset disabled={loadingAllergens || !!allergenError || saving}>
+          <legend className="text-sm font-medium text-stone-700">Allergens (optional)</legend>
+          {loadingAllergens && <p role="status">Loading allergens…</p>}
+          {!loadingAllergens && !allergenError && allergens.length === 0 && <p>No allergens in the catalogue.</p>}
           <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {choices.map((item) => (
-              <label key={item} className="flex cursor-pointer items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2 text-base text-stone-700 transition-colors hover:border-green-400 has-checked:border-green-500 has-checked:bg-green-50 has-checked:text-green-900">
-                <input type="checkbox" checked={ingredients.includes(item)} onChange={() => toggleIngredient(item)} className="w-4 h-4 accent-green-700" />
-                {item}
+            {allergens.map((allergen) => (
+              <label key={allergen.id} className="flex cursor-pointer items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2 text-base text-stone-700">
+                <input type="checkbox" checked={allergenIds.includes(allergen.id)} onChange={() => toggleAllergen(allergen.id)} className="w-4 h-4 accent-green-700" />
+                {allergen.name}
               </label>
             ))}
           </div>
-          <div className="mt-3 flex gap-2">
-            <input aria-label="New ingredient" value={newIngredient} onChange={(event) => setNewIngredient(event.target.value)} placeholder="Add an ingredient" className={`min-w-0 flex-1 ${inputBase}`} />
-            <button type="button" onClick={addIngredient} disabled={!newIngredient.trim()} className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-4 text-base font-medium transition-colors hover:border-green-600 hover:text-green-700 disabled:opacity-40 cursor-pointer"><Icon name="plus" className="w-4 h-4" />Add</button>
-          </div>
         </fieldset>
+        {allergenError && (
+          <div role="alert" className="text-red-700">
+            {allergenError}{" "}
+            <button type="button" className="underline" onClick={() => {
+              setLoadingAllergens(true); setAllergenError(null); setAttempt((value) => value + 1);
+            }}>Retry</button>
+          </div>
+        )}
         <div className="flex justify-end gap-3 pt-2">
           <button type="button" onClick={onClose} className="rounded-lg border border-stone-300 bg-white px-5 py-2.5 text-base font-medium text-stone-700 transition-colors hover:bg-stone-50 cursor-pointer">Cancel</button>
-          <button type="submit" disabled={!name.trim() || !available || saving} className={primaryButton}>
+          <button type="submit" disabled={!name.trim() || loadingAllergens || !!allergenError || saving} className={primaryButton}>
             {saving ? "Saving…" : "Save dish"}
           </button>
         </div>

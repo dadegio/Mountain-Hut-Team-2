@@ -2,11 +2,11 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ManageMenusPage from "../../../src/menus/pages/ManageMenusPage.tsx";
-import { createDish, createMenu, getDishes, getMenus } from "../../../src/menus/api/menus-api.ts";
+import { createDish, createMenu, getDishAllergens, getDishes, getMenus } from "../../../src/menus/api/menus-api.ts";
 import type { Dish, Menu } from "../../../src/menus/types/menu.ts";
 
 vi.mock("../../../src/menus/api/menus-api.ts", () => ({
-  getMenus: vi.fn(), getDishes: vi.fn(), createMenu: vi.fn(), createDish: vi.fn(),
+  getMenus: vi.fn(), getDishes: vi.fn(), createMenu: vi.fn(), createDish: vi.fn(), getDishAllergens: vi.fn(),
   isMenuMockMode: true,
 }));
 
@@ -26,6 +26,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(getMenus).mockResolvedValue(menus);
   vi.mocked(getDishes).mockResolvedValue(dishes);
+  vi.mocked(getDishAllergens).mockResolvedValue([{ id: 1, name: "Milk" }]);
 });
 
 describe("MH-162 Manage Menus page", () => {
@@ -81,14 +82,14 @@ describe("MH-162 Manage Menus page", () => {
 
   it("adds a dish and makes it selectable in a course", async () => {
     const user = userEvent.setup();
-    const added: Dish = { id: 6, name: "Gnocchi", description: null, course: "MAIN", ingredients: ["Cheese"] };
+    const added: Dish = { id: 6, name: "Gnocchi", description: null, course: "MAIN" };
     vi.mocked(createDish).mockResolvedValue(added);
     render(<ManageMenusPage />);
     await user.click(await screen.findByRole("button", { name: /Define new dish/i }));
     await user.type(screen.getByLabelText("Dish name"), "Gnocchi");
-    await user.click(screen.getByRole("checkbox", { name: "Cheese" }));
+    await user.click(await screen.findByRole("checkbox", { name: "Milk" }));
     await user.click(screen.getByRole("button", { name: "Save dish" }));
-    expect(createDish).toHaveBeenCalledWith({ name: "Gnocchi", description: null, course: "MAIN", ingredients: ["Cheese"] });
+    expect(createDish).toHaveBeenCalledWith({ name: "Gnocchi", description: null, course: "MAIN", allergenIds: [1] });
     expect(await screen.findByText(/Dish "Gnocchi" added/)).toBeInTheDocument();
     expect(within(screen.getByLabelText("Course 3")).getByRole("option", { name: /Gnocchi/ })).toBeInTheDocument();
   });
@@ -99,5 +100,21 @@ describe("MH-162 Manage Menus page", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Backend unavailable");
     await userEvent.setup().click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByRole("button", { name: "Regular" })).toBeInTheDocument();
+  });
+});
+
+
+describe("MH-181 dish creation", () => {
+  it("keeps the form open if creating the dish is rejected", async () => {
+    const user = userEvent.setup();
+    vi.mocked(createDish).mockRejectedValue(new Error("Dish already exists"));
+    render(<ManageMenusPage />);
+    await user.click(await screen.findByRole("button", { name: /Define new dish/i }));
+    await user.type(screen.getByLabelText("Dish name"), "Polenta");
+    await screen.findByRole("checkbox", { name: "Milk" });
+    await user.click(screen.getByRole("button", { name: "Save dish" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Dish already exists");
+    expect(screen.getByLabelText("Dish name")).toHaveValue("Polenta");
+    expect(screen.queryByText(/Dish "Polenta" added/)).not.toBeInTheDocument();
   });
 });
