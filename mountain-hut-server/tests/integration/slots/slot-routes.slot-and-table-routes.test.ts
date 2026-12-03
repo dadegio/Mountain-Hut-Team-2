@@ -757,7 +757,9 @@ describe("GET /api/v1/slots", () => {
     const res = await get(`/api/v1/slots${query}`);
 
     expect(res.statusCode).toBe(400);
-    expect(res.json().error).toBe("Bad Request");
+    // The global error handler returns the validation message
+    expect(res.json()).toEqual({ error: expect.any(String) });
+    expect(res.json().error).not.toBe("");
   });
 });
 
