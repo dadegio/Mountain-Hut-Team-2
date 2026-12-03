@@ -30,7 +30,7 @@ describe("LoginPage", () => {
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/booking" element={<div>Booking Page</div>} />
-          <Route path="/employee/slots" element={<div>Employee Slots</div>} />
+          <Route path="/employee" element={<div>Employee Dashboard</div>} />
           <Route path="/" element={<div>Home Page</div>} />
         </Routes>
       </MemoryRouter>,
@@ -42,13 +42,21 @@ describe("LoginPage", () => {
     renderLogin();
 
     await user.click(screen.getByRole("button", { name: /Log in/i }));
-    expect(screen.getByRole("alert")).toHaveTextContent("Please enter email and password.");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Please enter email and password.",
+    );
     expect(loginMock).not.toHaveBeenCalled();
   });
 
   it("logs in hiker and redirects to /booking", async () => {
     const user = userEvent.setup();
-    loginMock.mockResolvedValue({ id: 1, name: "Mario", surname: "Rossi", email: "m@r.it", type: "HIKER" });
+    loginMock.mockResolvedValue({
+      id: 1,
+      name: "Mario",
+      surname: "Rossi",
+      email: "m@r.it",
+      type: "HIKER",
+    });
     renderLogin();
 
     await user.type(screen.getByLabelText(/Email/i), "m@r.it");
@@ -60,9 +68,15 @@ describe("LoginPage", () => {
     });
   });
 
-  it("logs in employee and redirects to /employee/slots", async () => {
+  it("logs in employee and redirects to /employee", async () => {
     const user = userEvent.setup();
-    loginMock.mockResolvedValue({ id: 2, name: "Luca", surname: "Neri", email: "l@n.it", type: "EMPLOYEE" });
+    loginMock.mockResolvedValue({
+      id: 2,
+      name: "Luca",
+      surname: "Neri",
+      email: "l@n.it",
+      type: "EMPLOYEE",
+    });
     renderLogin();
 
     await user.type(screen.getByLabelText(/Email/i), "l@n.it");
@@ -70,7 +84,7 @@ describe("LoginPage", () => {
     await user.click(screen.getByRole("button", { name: /Log in/i }));
 
     await waitFor(() => {
-      expect(screen.getByText("Employee Slots")).toBeInTheDocument();
+      expect(screen.getByText("Employee Dashboard")).toBeInTheDocument();
     });
   });
 
@@ -85,9 +99,13 @@ describe("LoginPage", () => {
     await user.type(screen.getByLabelText(/Password/i), "wrong");
     await user.click(screen.getByRole("button", { name: /Log in/i }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Invalid email or password.");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Invalid email or password.",
+    );
 
     await user.click(screen.getByRole("button", { name: /Log in/i }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong. Please try again.");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Something went wrong. Please try again.",
+    );
   });
 });
