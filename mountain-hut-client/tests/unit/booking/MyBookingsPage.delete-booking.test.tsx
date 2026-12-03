@@ -84,6 +84,7 @@ describe('MyBookingsPage — Delete / Cancel booking (MH-107)', () => {
 
     const deleteBtn = await screen.findByRole('button', { name: 'Delete' })
     await user.click(deleteBtn)
+    await user.click(screen.getByRole('button', { name: 'Yes, delete booking' })) // MH-180 confirm popup
 
     await waitFor(() => {
       expect(cancelBooking).toHaveBeenCalledTimes(1)
@@ -112,6 +113,7 @@ describe('MyBookingsPage — Delete / Cancel booking (MH-107)', () => {
 
     const deleteBtn = await screen.findByRole('button', { name: 'Delete' })
     await user.click(deleteBtn)
+    await user.click(screen.getByRole('button', { name: 'Yes, delete booking' })) // MH-180 confirm popup
 
     await waitFor(() => {
       expect(screen.getByRole('alert')).toHaveTextContent('Could not load your bookings: Time slot has already started')
@@ -172,6 +174,28 @@ describe('MyBookingsPage — Delete / Cancel booking (MH-107)', () => {
 
     await waitFor(() => {
       expect(screen.getByText(/Changes closed: less than 48 hours before your slot/i)).toBeInTheDocument()
+    })
+
+    expect(screen.queryByRole('button', { name: 'Change' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument()
+  })
+
+  it('renders Delete button even for a PLACED booking whose slot has already started', async () => {
+    const pastPlacedBooking = createBooking({
+      id: 99,
+      date: '2020-01-01',
+      status: 'PLACED',
+    })
+    vi.mocked(getMyBookings).mockResolvedValue([pastPlacedBooking])
+
+    render(
+      <MemoryRouter>
+        <MyBookingsPage />
+      </MemoryRouter>,
+    )
+
+    await waitFor(() => {
+      expect(screen.getByText('Confirmed')).toBeInTheDocument()
     })
 
     expect(screen.queryByRole('button', { name: 'Change' })).not.toBeInTheDocument()

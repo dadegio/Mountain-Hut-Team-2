@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getMyHikes, registerHike } from "../../../src/hikes/api/hikes-api.ts";
+import { completeHike, getMyHikes, registerHike } from "../../../src/hikes/api/hikes-api.ts";
 import { apiFetch } from "../../../src/shared/api/client.ts";
 
 vi.mock("../../../src/shared/api/client.ts", () => ({
@@ -46,6 +46,17 @@ describe("MH-140 hikes API client", () => {
 
     expect(await getMyHikes()).toEqual([hike]);
     expect(apiFetch).toHaveBeenCalledWith("/hikes/mine");
+  });
+
+  it("completes or cancels a hike without sending a JSON body", async () => {
+    const completed = { ...hike, completedAt: "2030-06-15T07:00:00.000Z", outcome: "CANCELLED" as const };
+    vi.mocked(apiFetch).mockResolvedValueOnce(completed);
+
+    expect(await completeHike(hike.id)).toEqual(completed);
+    expect(apiFetch).toHaveBeenCalledWith(`/hikes/${hike.id}/complete`, {
+      method: "PATCH",
+      headers: {},
+    });
   });
 
   it("passes on the errors of the backend", async () => {

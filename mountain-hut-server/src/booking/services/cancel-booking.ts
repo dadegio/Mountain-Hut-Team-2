@@ -1,18 +1,12 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "../../db/database.ts";
-import {
-  reservationsTable,
-  timeSlotTable,
-  usersTable,
-} from "../../db/schema.ts";
+import { reservationsTable, usersTable } from "../../db/schema.ts";
 import { BookingError } from "./booking.ts";
-import { hutSlotStartMs } from "../rules/booking-rules.ts";
 
 export interface CancelBookingInput {
   bookingId: number;
   /** Trusted user ID supplied by the authenticated HTTP session. */
   userId: number;
-  now?: Date;
 }
 
 export interface CancelBookingResult {
@@ -28,12 +22,12 @@ export interface CancelBookingResult {
  * - Only registered HIKERs can cancel bookings.
  * - Only the owner of the booking can cancel it (404 otherwise to prevent enumeration).
  * - Only PLACED bookings can be canceled (409 if already CANCELED or FULFILLED).
- * - Bookings cannot be canceled after the time slot has started or is in the past (409).
+ * - Hikers can cancel PLACED bookings at any time.
  */
 export async function cancelBooking(
   input: CancelBookingInput,
 ): Promise<CancelBookingResult> {
-  const { bookingId, userId, now = new Date() } = input;
+  const { bookingId, userId } = input;
 
   return db.transaction(async (tx) => {
     const [user] = await tx
@@ -59,20 +53,6 @@ export async function cancelBooking(
 
     if (selected.status !== "PLACED") {
       throw new BookingError(409, "Only placed bookings may be canceled");
-    }
-
-    const [slot] = await tx
-      .select()
-      .from(timeSlotTable)
-      .where(eq(timeSlotTable.id, selected.slotId))
-      .limit(1);
-    if (!slot) {
-      throw new BookingError(404, "Time slot not found");
-    }
-
-    const slotStartEpoch = hutSlotStartMs(slot.date, slot.from);
-    if (now.getTime() >= slotStartEpoch) {
-      throw new BookingError(409, "Time slot has already started");
     }
 
     // A booking may span multiple rows across tables.

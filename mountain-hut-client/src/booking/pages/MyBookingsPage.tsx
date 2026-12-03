@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { cancelBooking, getMyBookings } from "../api/bookings-api.ts";
 import { getTables } from "../../slots/api/slots-api.ts";
 import AuthShell from "../../shared/components/AuthShell.tsx";
+import ConfirmDialog from "../../shared/components/ConfirmDialog.tsx";
 import Icon, { type IconName } from "../../shared/components/Icon.tsx";
 import ChangeBookingPanel from "../components/ChangeBookingPanel.tsx";
 import { CHANGE_WINDOW_MS, changeBlockReason, isPast, slotStartMs } from "../rules/booking-rules.ts";
@@ -69,6 +70,7 @@ export default function MyBookingsPage() {
   const [reloadKey, setReloadKey] = useState(0); // bump to load the list again
   const [editingId, setEditingId] = useState<number | null>(null);
   const [cancellingId, setCancellingId] = useState<number | null>(null);
+  const [confirmingCancel, setConfirmingCancel] = useState<MyBooking | null>(null); // booking waiting for confirmation
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -185,17 +187,17 @@ export default function MyBookingsPage() {
               </p>
             )}
 
-            {b.status === "PLACED" && !isPast(b) && (
+            {b.status === "PLACED" && (
               <div className="flex flex-wrap items-center justify-between gap-3 pt-2 mt-2 border-t border-stone-100">
-                {info && (
+                {!isPast(b) && info && (
                   <p className={`flex items-center gap-1.5 text-sm ${info.open ? "text-green-700" : "text-stone-500"}`}>
                     <Icon name={info.open ? "pencil" : "info"} className="w-4 h-4" />
                     {info.text}
                   </p>
                 )}
                 {!editing && (
-                  <div className="flex items-center gap-2">
-                    {info?.open && (
+                  <div className="flex items-center gap-2 ml-auto">
+                    {!isPast(b) && info?.open && (
                       <button
                         type="button"
                         onClick={() => {
@@ -210,7 +212,7 @@ export default function MyBookingsPage() {
                     )}
                     <button
                       type="button"
-                      onClick={() => handleCancel(b.id)}
+                      onClick={() => setConfirmingCancel(b)}
                       disabled={cancellingId === b.id}
                       className={`${smallButton} border-red-600 text-red-700 hover:bg-red-50`}
                     >
@@ -313,6 +315,30 @@ export default function MyBookingsPage() {
           )}
         </div>
       )}
+
+      <ConfirmDialog
+        open={confirmingCancel !== null}
+        icon="trash"
+        title="Delete this booking?"
+        message={
+          confirmingCancel && (
+            <>
+              {formatLongDate(confirmingCancel.date)}, {confirmingCancel.from}–{confirmingCancel.to} ·{" "}
+              {confirmingCancel.partySize} {confirmingCancel.partySize === 1 ? "person" : "people"}.
+              <br />
+              Your seats will be released and this cannot be undone.
+            </>
+          )
+        }
+        confirmLabel="Yes, delete booking"
+        cancelLabel="Keep booking"
+        onConfirm={() => {
+          const bookingId = confirmingCancel?.id;
+          setConfirmingCancel(null);
+          if (bookingId !== undefined) void handleCancel(bookingId);
+        }}
+        onCancel={() => setConfirmingCancel(null)}
+      />
     </AuthShell>
   );
 }
