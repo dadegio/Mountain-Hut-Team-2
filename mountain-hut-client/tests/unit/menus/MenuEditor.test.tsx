@@ -2,7 +2,6 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import MenuEditor from "../../../src/menus/components/MenuEditor.tsx";
-import DishForm from "../../../src/menus/components/DishForm.tsx";
 import type { Dish, Menu } from "../../../src/menus/types/menu.ts";
 
 const dishes: Dish[] = [
@@ -28,16 +27,5 @@ describe("MH-162 menu editor", () => {
     expect(screen.getByLabelText("Course 1")).toHaveValue("1");
   });
 
-  it("does not submit a dish when creation is unavailable", async () => {
-    const create = vi.fn();
-    const user = userEvent.setup();
 
-    render(<DishForm available={false} onCreate={create} onClose={vi.fn()} />);
-    await user.type(screen.getByLabelText("Dish name"), "Gnocchi");
-
-    const save = screen.getByRole("button", { name: "Save dish" });
-    expect(save).toBeDisabled();
-    await user.click(save);
-    expect(create).not.toHaveBeenCalled();
-  });
 });

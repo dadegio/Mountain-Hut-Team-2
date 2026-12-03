@@ -5,6 +5,7 @@ import type {
   CopyWeekRequest,
   CopyWeekResult,
   CreateTableRequest,
+  SlotTable,
   Table,
   TimeSlot,
 } from "../types/slot.ts";
@@ -29,9 +30,13 @@ const mockSlots: TimeSlot[] = [
     from: "12:00",
     to: "14:00",
     totalSeats: 12,
-    tables: mockTables.slice(0, 4),
+    // Some seats already booked, so the occupancy bar has something to show
+    tables: mockTables.slice(0, 4).map((t, i) => ({ ...t, booked: i === 0 ? t.seats : i === 2 ? 1 : 0 })),
   },
 ];
+
+// A table newly added to a slot has no bookings yet
+const unbooked = (table: Table): SlotTable => ({ ...table, booked: 0 });
 
 export async function getTables(): Promise<Table[]> {
   if (USE_MOCKS) {
@@ -64,7 +69,9 @@ export async function getSlots(date: string): Promise<TimeSlot[]> {
       .filter((s) => s.date === date)
       .sort((a, b) => a.from.localeCompare(b.from));
   }
-  return apiFetch<TimeSlot[]>(`/slots?date=${encodeURIComponent(date)}`);
+  // from = to: all slots of that one day, ordered by start time (MH-120)
+  const query = new URLSearchParams({ from: date, to: date });
+  return apiFetch<TimeSlot[]>(`/slots?${query}`);
 }
 
 export async function createSlot(data: CreateSlotRequest): Promise<TimeSlot> {
@@ -77,7 +84,7 @@ export async function createSlot(data: CreateSlotRequest): Promise<TimeSlot> {
     if (clash) {
       throw new ApiError(409, `Slot overlaps with existing slot ${clash.from}-${clash.to}`);
     }
-    const tables = mockTables.filter((t) => data.tableIds.includes(t.id));
+    const tables = mockTables.filter((t) => data.tableIds.includes(t.id)).map(unbooked);
     const slot: TimeSlot = {
       id: mockSlots.length + 1,
       date: data.date,
@@ -114,7 +121,7 @@ export async function copyWeek(input: CopyWeekRequest): Promise<CopyWeekResult> 
       source.map((slot) => {
         const dayOffset = Math.round((toMs(slot.date) - toMs(input.sourceWeekStart)) / 86400000);
         const date = datePlus(input.targetWeekStart, week * 7 + dayOffset);
-        return { ...slot, date, id: 0, tables: [...slot.tables] };
+        return { ...slot, date, id: 0, tables: slot.tables.map(unbooked) };
       }),
     ).flat();
     // MH-09: replace all slots within the destination weeks, not only overlaps.
