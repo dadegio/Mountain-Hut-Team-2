@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
+import { uniquePhone } from './test-data.ts'
 
 // From the backend seed, see the server README
 const EMPLOYEE = { email: 'test.employee@example.com', password: 'Password123!' }
@@ -51,7 +52,7 @@ async function bookAsNewHiker(request: APIRequestContext, day: string, from: str
   const email = `e2e.hiker.${randomUUID()}@example.com`
   const password = 'Password123!'
   const registered = await request.post('/api/v1/auth/register', {
-    data: { email, password, name: 'E2E', surname: 'Hiker', phoneNumber: '+393330000000' },
+    data: { email, password, name: 'E2E', surname: 'Hiker', phoneNumber: uniquePhone() },
   })
   expect(registered.status()).toBe(201)
   const login = await request.post('/api/v1/auth/login', { data: { email, password } })

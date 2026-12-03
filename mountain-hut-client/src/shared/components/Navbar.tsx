@@ -3,6 +3,7 @@ import { NavLink, useNavigate } from "react-router";
 import { useAuth } from "../../auth/hooks/useAuth.ts";
 import Icon from "./Icon.tsx";
 import Logo from "./Logo.tsx";
+import LogoutConfirmDialog from "./LogoutConfirmDialog.tsx";
 
 type Role = string | null; // null = guest
 
@@ -44,6 +45,7 @@ const mobileLinkClass = ({ isActive }: { isActive: boolean }) =>
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+  const [confirmingLogout, setConfirmingLogout] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -73,9 +75,15 @@ export default function Navbar() {
     };
   }, [isUserMenuOpen]);
 
-  async function handleLogout() {
+  // the Logout buttons only ask for confirmation; the dialog does the logout
+  function askLogout() {
     setIsOpen(false);
     setIsUserMenuOpen(false);
+    setConfirmingLogout(true);
+  }
+
+  async function handleLogout() {
+    setConfirmingLogout(false);
     await logout();
     navigate("/");
   }
@@ -154,7 +162,7 @@ export default function Navbar() {
                       <button
                         type="button"
                         role="menuitem"
-                        onClick={handleLogout}
+                        onClick={askLogout}
                         className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 flex items-center gap-2 transition-colors cursor-pointer"
                       >
                         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
@@ -235,7 +243,7 @@ export default function Navbar() {
               )}
               <button
                 type="button"
-                onClick={handleLogout}
+                onClick={askLogout}
                 className="block w-full text-left px-3 py-2 rounded-md text-base text-stone-700 hover:text-green-700 hover:bg-white/60 transition-colors cursor-pointer"
               >
                 Logout
@@ -244,6 +252,12 @@ export default function Navbar() {
           )}
         </div>
       )}
+
+      <LogoutConfirmDialog
+        open={confirmingLogout}
+        onConfirm={() => void handleLogout()}
+        onCancel={() => setConfirmingLogout(false)}
+      />
     </nav>
   );
 }

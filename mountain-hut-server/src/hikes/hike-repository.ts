@@ -1,4 +1,15 @@
-import { and, asc, desc, eq, gte, isNull, lte, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  isNull,
+  lte,
+  lt,
+  gt,
+  type SQL,
+} from "drizzle-orm";
 
 import { db } from "#src/db/database";
 import { hikesTable, usersTable } from "#src/db/schema";
@@ -20,6 +31,34 @@ export class HikeRepository {
       })
       .returning();
     return hike;
+  }
+
+  /**
+   * MH-183: a hiker cannot be on two hikes at the same time.
+   * Two hikes overlap when one starts before the other ends.
+   * Dates are stored as UTC ISO strings, so comparing them as text is safe.
+   * Completed and cancelled hikes no longer reserve a hiker's time.
+   */
+  static async findOverlappingHike(
+    userId: number,
+    departureAt: string,
+    expectedReturnAt: string,
+  ) {
+    const from = new Date(departureAt).toISOString();
+    const to = new Date(expectedReturnAt).toISOString();
+    const [hike] = await db
+      .select({ id: hikesTable.id })
+      .from(hikesTable)
+      .where(
+        and(
+          eq(hikesTable.userId, userId),
+          isNull(hikesTable.completedAt),
+          lt(hikesTable.departureAt, to),
+          gt(hikesTable.expectedReturnAt, from),
+        ),
+      )
+      .limit(1);
+    return hike ?? null;
   }
 
   static async listMyHikes(userId: number) {
@@ -66,16 +105,32 @@ export class HikeRepository {
   }
 
   /** All hikes by default; optional inclusive overlap and actual active-status filters. */
-  static async listRegisteredHikes(filters: StaffHikeQuery = {}, now: Date = new Date()) {
+  static async listRegisteredHikes(
+    filters: StaffHikeQuery = {},
+    now: Date = new Date(),
+  ) {
     const conditions: SQL[] = [];
     if (filters.departureAt !== undefined) {
-      conditions.push(lte(hikesTable.departureAt, new Date(filters.departureAt).toISOString()));
+      conditions.push(
+        lte(
+          hikesTable.departureAt,
+          new Date(filters.departureAt).toISOString(),
+        ),
+      );
     }
     if (filters.expectedReturnAt !== undefined) {
-      conditions.push(gte(hikesTable.expectedReturnAt, new Date(filters.expectedReturnAt).toISOString()));
+      conditions.push(
+        gte(
+          hikesTable.expectedReturnAt,
+          new Date(filters.expectedReturnAt).toISOString(),
+        ),
+      );
     }
     if (filters.status === "active") {
-      conditions.push(lte(hikesTable.departureAt, now.toISOString()), isNull(hikesTable.completedAt));
+      conditions.push(
+        lte(hikesTable.departureAt, now.toISOString()),
+        isNull(hikesTable.completedAt),
+      );
     }
     return HikeRepository.listStaffHikes(and(...conditions));
   }

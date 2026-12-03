@@ -35,6 +35,10 @@ const createSlotSchema = z
   .refine((slot) => new Set(slot.tableIds).size === slot.tableIds.length, {
     message: "tableIds must not contain duplicates",
     path: ["tableIds"],
+  })
+  .refine((slot) => new Set(slot.menuIds).size === slot.menuIds.length, {
+    message: "menuIds must not contain duplicates",
+    path: ["menuIds"],
   });
 
 const listSlotsQuerySchema = z.object({ date: z.iso.date() });

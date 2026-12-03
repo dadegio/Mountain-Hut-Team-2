@@ -4,7 +4,7 @@ import { StatusCodes } from "http-status-codes";
 import { z } from "zod";
 
 import { requireStaff } from "#src/shared/hooks/require-role";
-import { MenuRepository } from "#src/menus/menu-repository";
+import { MenuError, MenuRepository } from "#src/menus/menu-repository";
 import {
   createMenuSchema,
   getMenuQuerySchema,
@@ -46,13 +46,26 @@ export const menuRoutes: FastifyPluginAsync = async (server) => {
           [StatusCodes.CREATED]: z.object({
             id: z.number().int(),
           }),
+          [StatusCodes.BAD_REQUEST]: z.object({
+            error: z.string(),
+          }),
+          [StatusCodes.CONFLICT]: z.object({
+            error: z.string(),
+          }),
         },
       },
     },
     async (request, reply) => {
       const { name, type, dishes } = request.body;
-      const id = await MenuRepository.createMenu(name, type, dishes);
-      return reply.status(StatusCodes.CREATED).send({ id });
+      try {
+        const id = await MenuRepository.createMenu(name, type, dishes);
+        return reply.status(StatusCodes.CREATED).send({ id });
+      } catch (err) {
+        if (err instanceof MenuError) {
+          return reply.status(err.statusCode).send({ error: err.message });
+        }
+        throw err;
+      }
     },
   );
 

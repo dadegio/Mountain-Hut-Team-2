@@ -4,8 +4,13 @@ import { StatusCodes } from "http-status-codes";
 
 import { requireHiker, requireStaff } from "#src/shared/hooks/require-role";
 import { validateHikeChronology } from "#src/hikes/hike-validation";
-import { registerHikeSchema, staffHikeQuerySchema } from "#src/hikes/hike-schema";
+import {
+  registerHikeSchema,
+  staffHikeQuerySchema,
+  hikeParamsSchema,
+} from "#src/hikes/hike-schema";
 import { HikeRepository } from "#src/hikes/hike-repository";
+import { completeHike, withOutcome } from "#src/hikes/hike-completion";
 
 export const hikeRoutes: FastifyPluginAsync = async (server) => {
   const typed = server.withTypeProvider<ZodTypeProvider>();
@@ -37,13 +42,13 @@ export const hikeRoutes: FastifyPluginAsync = async (server) => {
         tags: ["Hikes"],
         summary: "List my registered hikes",
         description:
-          "Roles: `HIKER`. The account is determined from the session, not request parameters.",
+          "Roles: `HIKER`. The account is determined from the session, not request parameters. " +
+          "Each hike has `completedAt` and `outcome` (`COMPLETED`, `CANCELLED`, or null while not confirmed).",
       },
     },
     async (request, reply) => {
-      return reply
-        .status(StatusCodes.OK)
-        .send(await HikeRepository.listMyHikes(request.user!.id));
+      const hikes = await HikeRepository.listMyHikes(request.user!.id);
+      return reply.status(StatusCodes.OK).send(hikes.map(withOutcome));
     },
   );
 
@@ -55,7 +60,8 @@ export const hikeRoutes: FastifyPluginAsync = async (server) => {
         tags: ["Hikes"],
         summary: "Register my planned hike",
         description:
-          "Roles: `HIKER`. Departure must be in the future, return after departure. Date-times must contain Z or an explicit UTC offset.",
+          "Roles: `HIKER`. Departure must be in the future, return after departure, and a hike lasts at most 24 hours. " +
+          "It cannot overlap another hike of the same hiker. Date-times must contain Z or an explicit UTC offset.",
         body: registerHikeSchema,
       },
     },
@@ -67,11 +73,57 @@ export const hikeRoutes: FastifyPluginAsync = async (server) => {
           .send({ error: chronologyError });
       }
 
-      return reply
-        .status(StatusCodes.CREATED)
-        .send(
-          await HikeRepository.registerHike(request.user!.id, request.body),
-        );
+      // MH-183: a hiker cannot be on two hikes at the same time
+      const overlapping = await HikeRepository.findOverlappingHike(
+        request.user!.id,
+        request.body.departureAt,
+        request.body.expectedReturnAt,
+      );
+      if (overlapping) {
+        return reply
+          .status(StatusCodes.CONFLICT)
+          .send({ error: "You already have a hike registered at this time" });
+      }
+
+      const hike = await HikeRepository.registerHike(
+        request.user!.id,
+        request.body,
+      );
+      return reply.status(StatusCodes.CREATED).send(withOutcome(hike));
+    },
+  );
+
+  // MH-22: the hiker confirms the safe arrival (or cancels the hike before departure)
+  typed.patch(
+    "/:id/complete",
+    {
+      preHandler: requireHiker,
+      schema: {
+        tags: ["Hikes"],
+        summary: "Mark my hike as completed",
+        description:
+          "Roles: `HIKER`. Sets `completedAt` to the current time. No request body. " +
+          "Doing it before the planned departure means the hike is cancelled, and `outcome` is `CANCELLED`; " +
+          "otherwise it is `COMPLETED`. 404 if the hike does not exist or belongs to another hiker, " +
+          "409 if it was already completed or cancelled (nothing changes).",
+        operationId: "completeHike",
+        params: hikeParamsSchema,
+      },
+    },
+    async (request, reply) => {
+      const result = await completeHike(request.params.id, request.user!.id);
+      switch (result.status) {
+        case "not-found":
+          return reply
+            .status(StatusCodes.NOT_FOUND)
+            .send({ error: "Hike not found" });
+        case "already-completed":
+          return reply
+            .status(StatusCodes.CONFLICT)
+            .send({ error: "Hike already completed or cancelled" });
+        case "completed":
+          return reply.status(StatusCodes.OK).send(result.hike);
+      }
     },
   );
 };

@@ -274,20 +274,17 @@ describe("POST /api/v1/slots — menu assignment", () => {
     expect(rows2).toHaveLength(1);
   });
 
-  it("assigns a CANCELED menu to a slot (verifyIds does not filter by type)", async () => {
+  it("rejects a CANCELED menu when creating a slot (404)", async () => {
     // Cancel M1 directly in the DB
     await testDb
       .update(menusTable)
       .set({ type: "CANCELED" })
       .where(eq(menusTable.id, M1.id));
 
-    // The route should still accept it because verifyIds only checks existence
     const res = await createSlot({ menuIds: [M1.id] });
 
-    expect(res.statusCode).toBe(201);
-    const rows = await slotMenuRows(res.json().id);
-    expect(rows).toHaveLength(1);
-    expect(rows[0].menuId).toBe(M1.id);
+    expect(res.statusCode).toBe(404);
+    expect(res.json()).toEqual({ error: `Invalid menus: ${M1.id}` });
   });
 });
 
