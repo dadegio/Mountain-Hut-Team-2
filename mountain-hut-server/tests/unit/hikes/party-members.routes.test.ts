@@ -1,26 +1,26 @@
 import Fastify, { type FastifyRequest } from "fastify";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   serializerCompiler,
   validatorCompiler,
 } from "fastify-type-provider-zod";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../../../src/hikes/hikes.ts", () => ({
-  registerHike: vi.fn(),
-  listMyHikes: vi.fn(),
-  listRegisteredHikes: vi.fn(),
-  listActiveHikes: vi.fn(),
+vi.mock("#src/hikes/hike-repository", () => ({
+  HikeRepository: {
+    registerHike: vi.fn(),
+    findOverlappingHike: vi.fn(),
+    listMyHikes: vi.fn(),
+    listStaffHikes: vi.fn(),
+    listRegisteredHikes: vi.fn(),
+  },
 }));
-vi.mock("../../../src/hikes/party-members.ts", () => ({
+vi.mock("#src/hikes/party-members", () => ({
   listHikeParty: vi.fn(),
   replaceHikeParty: vi.fn(),
 }));
 
-import { hikeRoutes } from "../../../src/hikes/hike-routes.ts";
-import {
-  listHikeParty,
-  replaceHikeParty,
-} from "../../../src/hikes/party-members.ts";
+import { hikeRoutes } from "#src/hikes/hike-routes";
+import { listHikeParty, replaceHikeParty } from "#src/hikes/party-members";
 
 const url = "/hikes/12/party-members";
 const input = { partySize: 2, members: [{ name: "Anna" }] };

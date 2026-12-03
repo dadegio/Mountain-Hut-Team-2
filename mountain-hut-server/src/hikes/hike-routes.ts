@@ -1,16 +1,15 @@
-import type {
-  // FastifyInstance,
-  FastifyRequest,
-  FastifyReply,
-  FastifyPluginAsync,
-} from "fastify";
+import type { FastifyPluginAsync } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { StatusCodes } from "http-status-codes";
 
 import { hikeIdParamsSchema, hikePartySchema } from "./party-validation.ts";
 import { listHikeParty, replaceHikeParty } from "./party-members.ts";
 
-import { requireHiker, requireStaff } from "#src/shared/hooks/require-role";
+import {
+  requireAccount,
+  requireHiker,
+  requireStaff,
+} from "#src/shared/hooks/require-role";
 import { validateHikeChronology } from "#src/hikes/hike-validation";
 import {
   registerHikeSchema,
@@ -19,22 +18,6 @@ import {
 } from "#src/hikes/hike-schema";
 import { HikeRepository } from "#src/hikes/hike-repository";
 import { completeHike, withOutcome } from "#src/hikes/hike-completion";
-
-function requireRole(
-  request: FastifyRequest,
-  reply: FastifyReply,
-  allowed: readonly string[],
-) {
-  if (!request.user) {
-    reply.status(401).send({ error: "Authentication required" });
-    return false;
-  }
-  if (!allowed.includes(request.user.type)) {
-    reply.status(403).send({ error: "Insufficient permissions" });
-    return false;
-  }
-  return true;
-}
 
 export const hikeRoutes: FastifyPluginAsync = async (server) => {
   const typed = server.withTypeProvider<ZodTypeProvider>();
@@ -58,57 +41,60 @@ export const hikeRoutes: FastifyPluginAsync = async (server) => {
     },
   );
 
-  typed.get("/hikes/:id/party-members", async (request, reply) => {
-    if (!requireRole(request, reply, ["HIKER", "EMPLOYEE", "MANAGER"])) return;
-    const params = hikeIdParamsSchema.safeParse(request.params);
-    if (!params.success)
-      return reply.status(400).send({ error: "Invalid hike id" });
-    try {
+  typed.get(
+    "/:id/party-members",
+    {
+      preHandler: requireAccount,
+      schema: {
+        tags: ["Hikes"],
+        summary: "TODO",
+        description: "TODO",
+        params: hikeIdParamsSchema,
+      },
+    },
+    async (request, reply) => {
       const ownerId =
         request.user!.type === "HIKER" ? request.user!.id : undefined;
-      const party = await listHikeParty(params.data.id, ownerId);
-      if (!party) return reply.status(404).send({ error: "Hike not found" });
-      return reply.status(200).send(party);
-    } catch (error) {
-      request.log.error(error);
-      return reply.status(500).send({ error: "Internal server error" });
-    }
-  });
+      const party = await listHikeParty(request.params.id, ownerId);
 
-  typed.put("/hikes/:id/party-members", async (request, reply) => {
-    if (!requireRole(request, reply, ["HIKER"])) return;
-    const params = hikeIdParamsSchema.safeParse(request.params);
-    if (!params.success)
-      return reply.status(400).send({ error: "Invalid hike id" });
-    const parsed = hikePartySchema.safeParse(request.body);
-    if (!parsed.success)
-      return reply.status(400).send({
-        error: "Invalid request body",
-        details: parsed.error.issues,
-      });
-    try {
+      if (!party) {
+        return reply
+          .status(StatusCodes.NOT_FOUND)
+          .send({ error: "Hike not found" });
+      }
+
+      return reply.status(StatusCodes.OK).send(party);
+    },
+  );
+
+  typed.put(
+    "/:id/party-members",
+    {
+      preHandler: requireHiker,
+      schema: {
+        tags: ["Hikes"],
+        summary: "TODO",
+        description: "TODO",
+        params: hikeIdParamsSchema,
+        body: hikePartySchema,
+      },
+    },
+    async (request, reply) => {
       const party = await replaceHikeParty(
-        params.data.id,
+        request.params.id,
         request.user!.id,
-        parsed.data,
+        request.body,
       );
-      if (!party) return reply.status(404).send({ error: "Hike not found" });
-      return reply.status(200).send(party);
-    } catch (error) {
-      request.log.error(error);
-      return reply.status(500).send({ error: "Internal server error" });
-    }
-  });
 
-  typed.get("/hikes", async (request, reply) => {
-    if (!requireRole(request, reply, ["EMPLOYEE", "MANAGER"])) return;
-    try {
-      return reply.status(200).send(await HikeRepository.listRegisteredHikes());
-    } catch (error) {
-      request.log.error(error);
-      return reply.status(500).send({ error: "Internal server error" });
-    }
-  });
+      if (!party) {
+        return reply
+          .status(StatusCodes.NOT_FOUND)
+          .send({ error: "Hike not found" });
+      }
+
+      return reply.status(StatusCodes.OK).send(party);
+    },
+  );
 
   typed.get(
     "/mine",
