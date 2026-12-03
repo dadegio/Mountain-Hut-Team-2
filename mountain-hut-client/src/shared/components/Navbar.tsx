@@ -19,6 +19,7 @@ const navItems: { path: string; label: string; end?: boolean; show: (role: Role)
   { path: "/my-bookings", label: "My bookings", show: (role) => role === "HIKER" },
   { path: "/hikes", label: "Register a hike", show: (role) => role === "HIKER" },
   { path: "/my-hikes", label: "My hikes", show: (role) => role === "HIKER" },
+  { path: "/employee", label: "Dashboard", end: true, show: (role) => role !== null && STAFF.includes(role) },
   { path: "/employee/slots", label: "Manage slots", show: (role) => role !== null && STAFF.includes(role) },
   { path: "/employee/menus", label: "Manage menus", show: (role) => role !== null && STAFF.includes(role) },
   { path: "/employee/reservations", label: "New reservation", show: (role) => role !== null && STAFF.includes(role) },

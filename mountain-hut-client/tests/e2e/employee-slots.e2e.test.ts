@@ -29,7 +29,9 @@ async function logIn(page: Page, email: string, password: string) {
 async function openAsEmployee(page: Page) {
   await page.goto('/login')
   await logIn(page, EMPLOYEE.email, EMPLOYEE.password)
-  await expect(page).toHaveURL(/\/employee\/slots/)
+  // MH-173: staff land on the dashboard, then open Manage slots
+  await expect(page).toHaveURL(/\/employee$/)
+  await page.goto('/employee/slots')
 }
 
 const slotsOfTheDay = (page: Page) =>

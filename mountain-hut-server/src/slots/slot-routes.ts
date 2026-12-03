@@ -1,11 +1,13 @@
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
+import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 
+import { requireStaff } from "#src/shared/hooks/require-role";
 import { SlotError, createSlot, getSlot, listSlots } from "./slots.ts";
 import { copyWeeklySchedule } from "./copy-week.ts";
 import { createTable, listTables } from "./tables.ts";
-import { requireStaff } from "#src/shared/hooks/require-role";
-import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import { listSlotsQuerySchema } from "./slots-schema.ts";
+import { StatusCodes } from "http-status-codes";
 
 const time = z.iso.time({ precision: -1 }); // "HH:MM"
 // MH-89: keep in sync with MAX_TABLE_SEATS in the client's AddTableForm
@@ -40,8 +42,6 @@ const createSlotSchema = z
     message: "menuIds must not contain duplicates",
     path: ["menuIds"],
   });
-
-const listSlotsQuerySchema = z.object({ date: z.iso.date() });
 
 const slotParamsSchema = z.object({ id: z.coerce.number().int().positive() });
 
@@ -122,22 +122,11 @@ export const slotRoutes: FastifyPluginAsync = async (server) => {
     {
       schema: {
         tags: ["Slots"],
-        summary: "List the slots of a day",
-        // querystring: listSlotsQuerySchema,
+        summary: "List the slots in a date range",
+        querystring: listSlotsQuerySchema,
       },
     },
-    async (request, reply) => {
-      const parsed = listSlotsQuerySchema.safeParse(request.query);
-
-      if (!parsed.success) {
-        return reply.status(400).send({
-          error: "Invalid query parameters",
-          details: parsed.error.issues,
-        });
-      }
-
-      return listSlots(parsed.data.date);
-    },
+    async (request) => listSlots(request.query.from, request.query.to),
   );
 
   typed.post(
