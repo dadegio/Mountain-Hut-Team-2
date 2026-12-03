@@ -3,7 +3,10 @@ import { z } from "zod";
 import { BookingError } from "../services/booking.ts";
 import { changeBookingWithDetails } from "../services/change-booking.ts";
 import { hutSlotStartMs } from "../rules/booking-rules.ts";
-import { sendBookingUpdate } from "../services/booking-notification.ts";
+import {
+  formatBookingRequirements,
+  sendBookingUpdate,
+} from "../services/booking-notification.ts";
 import { SmtpEmailSender, type EmailSender } from "../../notifications/sender.ts";
 import { requireHiker } from "#src/shared/hooks/require-role";
 
@@ -76,7 +79,12 @@ new slot must still start at least 2 hours later.`,
       }
 
       try {
-        const { booking: result, slot, hasChanges } = await changeBookingWithDetails({
+        const {
+          booking: result,
+          slot,
+          allergens,
+          hasChanges,
+        } = await changeBookingWithDetails({
           ...parsed.data,
           bookingId,
           userId: request.user!.id,
@@ -91,12 +99,12 @@ new slot must still start at least 2 hours later.`,
               slotStart: new Date(hutSlotStartMs(slot.date, slot.from)),
               slotEnd: new Date(hutSlotStartMs(slot.date, slot.to)),
               partySize: result.partySize,
-              requirements: result.description ?? undefined,
-            }).catch(() => {
-              request.log.error({ bookingId }, "Failed to send booking update email");
+              requirements: formatBookingRequirements(result.description, allergens),
+            }).catch((err) => {
+              request.log.error({ err, bookingId }, "Failed to send booking update email");
             });
-          } catch {
-            request.log.error({ bookingId }, "Failed to prepare booking update email");
+          } catch (err) {
+            request.log.error({ err, bookingId }, "Failed to prepare booking update email");
           }
         }
         return reply.status(200).send(result);

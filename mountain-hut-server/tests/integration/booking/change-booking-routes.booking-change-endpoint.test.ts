@@ -3,7 +3,8 @@ import type { Client } from "@libsql/client";
 import argon2 from "argon2";
 import { asc, eq } from "drizzle-orm";
 import {
-  reservationsTable, usersTable, timeSlotTable, tablesTable, tableAvailabilityTable,
+  allergensTable, reservationAllergensTable, reservationsTable, usersTable,
+  timeSlotTable, tablesTable, tableAvailabilityTable,
 } from "../../../src/db/schema.ts";
 import { resetTestDatabase } from "../../test-database.ts";
 
@@ -53,6 +54,7 @@ async function resetFixture() {
     { id: 2, code: "T2", seats: 4 },
     { id: 3, code: "T3", seats: 6 },
   ]);
+  await testDb.insert(allergensTable).values({ id: 1, name: "Peanuts" });
   await testDb.insert(timeSlotTable).values([
     { id: 1, date: futureDate, from: "12:00", to: "13:00" },
     { id: 2, date: futureDate, from: "13:00", to: "14:00" },
@@ -327,6 +329,10 @@ describe("MH-175: booking update emails", () => {
     const created = await postBooking(1, 1, 2);
     expect(created.statusCode).toBe(201);
     const id = created.json().reservations[0].reservationId;
+    await testDb.insert(reservationAllergensTable).values({
+      reservationId: id,
+      allergenId: 1,
+    });
     mail.mockClear();
     const response = await patchBooking(id, { slotId: 2, partySize: 5, description: "Window seat" });
     expect(response.statusCode).toBe(200);
@@ -336,7 +342,7 @@ describe("MH-175: booking update emails", () => {
     expect(mail).toHaveBeenCalledTimes(1);
     expect(mail).toHaveBeenCalledWith(expect.objectContaining({
       to: emails[1], subject: `Booking updated MH-${id}`,
-      text: expect.stringContaining("Party Size: 5"),
+      text: expect.stringMatching(/Party Size: 5[\s\S]*Allergens: Peanuts/),
       html: expect.stringContaining("Window seat"),
     }));
   });

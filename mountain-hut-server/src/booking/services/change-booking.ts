@@ -1,6 +1,8 @@
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import { db } from "../../db/database.ts";
 import {
+  allergensTable,
+  reservationAllergensTable,
   reservationsTable,
   tableAvailabilityTable,
   tablesTable,
@@ -64,6 +66,15 @@ export async function changeBookingWithDetails(input: ChangeBookingInput) {
         eq(reservationsTable.slotId, selected.slotId),
         eq(reservationsTable.status, "PLACED"),
       ));
+
+    const allergenRows = await tx.select({ name: allergensTable.name })
+      .from(reservationAllergensTable)
+      .innerJoin(allergensTable, eq(reservationAllergensTable.allergenId, allergensTable.id))
+      .where(inArray(
+        reservationAllergensTable.reservationId,
+        originalRows.map((row) => row.id),
+      ));
+    const allergens = [...new Set(allergenRows.map((row) => row.name))];
 
     const originalCreatedAt = originalRows
       .map((row) => row.createdAt)
@@ -195,6 +206,7 @@ export async function changeBookingWithDetails(input: ChangeBookingInput) {
     return {
       hasChanges,
       slot: { date: slot.date, from: slot.from, to: slot.to },
+      allergens,
       booking: {
         bookingId,
         status: "PLACED" as const,
