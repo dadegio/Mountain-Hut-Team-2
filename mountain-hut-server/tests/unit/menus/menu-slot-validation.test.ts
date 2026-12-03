@@ -201,7 +201,7 @@ describe("MH-182: menu and slot validation fixes", () => {
 
   it("blocks creating a slot whose start time has already passed today", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date(2026, 10, 30, 18, 30));
+    vi.setSystemTime(new Date("2026-11-30T18:30:00+01:00"));
 
     const pastToday = await app.inject({
       method: "POST",
