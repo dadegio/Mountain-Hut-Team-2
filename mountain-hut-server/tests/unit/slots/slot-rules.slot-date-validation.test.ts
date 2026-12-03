@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  currentTimeString,
   isPastDate,
+  isPastSlot,
   slotsOverlap,
   todayString,
   totalSeats,
@@ -19,14 +21,14 @@ describe("todayString", () => {
     expect(todayString(new Date(2026, 0, 5))).toBe("2026-01-05");
   });
 
-  it("uses the local date, also right after midnight and late at night", () => {
-    expect(todayString(new Date(2026, 10, 6, 0, 30))).toBe("2026-11-06");
-    expect(todayString(new Date(2026, 10, 6, 23, 30))).toBe("2026-11-06");
+  it("uses the hut date regardless of the server timezone", () => {
+    expect(todayString(new Date("2026-11-05T23:30:00.000Z"))).toBe("2026-11-06");
+    expect(todayString(new Date("2026-11-06T22:30:00.000Z"))).toBe("2026-11-06");
   });
 
   it("uses the current date when no date is given", () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date(2026, 11, 25, 12, 0));
+    vi.setSystemTime(new Date("2026-12-25T11:00:00.000Z"));
 
     expect(todayString()).toBe("2026-12-25");
   });
@@ -118,5 +120,21 @@ describe("totalSeats", () => {
     ];
 
     expect(totalSeats(tables)).toBe(10);
+  });
+});
+
+describe("currentTimeString & isPastSlot", () => {
+  it("formats local time as HH:MM", () => {
+    expect(currentTimeString(new Date(2026, 10, 30, 8, 5))).toBe("08:05");
+    expect(currentTimeString(new Date(2026, 10, 30, 18, 30))).toBe("18:30");
+  });
+
+  it("blocks past dates and earlier times today, while allowing future times today", () => {
+    const now = new Date(2026, 10, 30, 18, 30);
+    expect(isPastSlot("2026-11-29", "20:00", now)).toBe(true);
+    expect(isPastSlot("2026-11-30", "08:00", now)).toBe(true);
+    expect(isPastSlot("2026-11-30", "18:30", now)).toBe(true);
+    expect(isPastSlot("2026-11-30", "19:00", now)).toBe(false);
+    expect(isPastSlot("2026-12-01", "08:00", now)).toBe(false);
   });
 });

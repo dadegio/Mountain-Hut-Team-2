@@ -11,8 +11,6 @@ export interface Dish {
   name: string;
   description: string | null;
   course: DishCourse;
-  // Preview-only until the backend supports ingredients (not equivalent to allergens).
-  ingredients?: string[];
 }
 
 export interface Menu {
@@ -32,5 +30,5 @@ export interface CreateDishRequest {
   name: string;
   description: string | null;
   course: DishCourse;
-  ingredients: string[];
+  allergenIds: number[];
 }

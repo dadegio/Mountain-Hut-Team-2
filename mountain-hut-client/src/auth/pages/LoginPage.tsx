@@ -5,6 +5,7 @@ import { useAuth } from '../hooks/useAuth.ts'
 import AuthShell from '../../shared/components/AuthShell.tsx'
 import AuthField from '../components/AuthField.tsx'
 import Icon from '../../shared/components/Icon.tsx'
+import LogoutConfirmDialog from '../../shared/components/LogoutConfirmDialog.tsx'
 
 const primaryButton =
   'w-full inline-flex items-center justify-center gap-2 px-7 py-3 text-base font-semibold text-white bg-green-600 hover:bg-green-500 active:bg-green-700 rounded-xl shadow-lg transition-all hover:shadow-xl active:scale-[0.99] disabled:opacity-50 cursor-pointer'
@@ -13,7 +14,7 @@ const primaryButton =
 function homeFor(type: string): string {
   if (type === 'HIKER') return '/booking'
   if (type === 'TEMPORARY') return '/'
-  return '/employee/slots'
+  return '/employee' // staff dashboard (MH-173)
 }
 
 export default function LoginPage() {
@@ -27,6 +28,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [confirmingLogout, setConfirmingLogout] = useState(false)
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -54,16 +56,24 @@ export default function LoginPage() {
         <div className="space-y-4">
           <Link to={homeFor(user.type)} className={primaryButton}>
             <Icon name={user.type === 'HIKER' ? 'calendar' : user.type === 'TEMPORARY' ? 'user' : 'tables'} className="w-5 h-5" />
-            {user.type === 'HIKER' ? 'Book a table' : user.type === 'TEMPORARY' ? 'Go to Home' : 'Manage slots'}
+            {user.type === 'HIKER' ? 'Book a table' : user.type === 'TEMPORARY' ? 'Go to Home' : 'Open dashboard'}
           </Link>
           <button
             type="button"
-            onClick={() => logout()}
+            onClick={() => setConfirmingLogout(true)}
             className="w-full text-sm text-stone-600 hover:text-green-700 underline cursor-pointer"
           >
             Log out
           </button>
         </div>
+        <LogoutConfirmDialog
+          open={confirmingLogout}
+          onConfirm={() => {
+            setConfirmingLogout(false)
+            void logout().catch((error: unknown) => console.error('Logout failed:', error))
+          }}
+          onCancel={() => setConfirmingLogout(false)}
+        />
       </AuthShell>
     )
   }

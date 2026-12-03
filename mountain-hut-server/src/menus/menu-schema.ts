@@ -18,7 +18,11 @@ export type MenuWithDishes = z.infer<typeof menuSchema>;
 export const createMenuSchema = z.object({
   name: z.string().trim().min(1),
   type: z.enum(MENU_TYPES),
-  dishes: z.array(z.number().int().positive()),
+  dishes: z
+    .array(z.number().int().positive())
+    .refine((dishes) => new Set(dishes).size === dishes.length, {
+      message: "dishes must not contain duplicates",
+    }),
 });
 export type CreateMenuInput = z.infer<typeof createMenuSchema>;
 

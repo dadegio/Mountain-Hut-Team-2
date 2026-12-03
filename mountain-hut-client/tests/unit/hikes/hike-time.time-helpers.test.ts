@@ -9,6 +9,7 @@ import {
   nextFullHour,
   toLocalInput,
   validateHikeForm,
+  // staffHikeGroup, // MH-24: restore with the overdue helper
 } from "../../../src/hikes/utils/hike-time.ts";
 
 const HOUR = 60 * 60 * 1000;
@@ -41,15 +42,21 @@ describe("MH-140 hike time helpers", () => {
 
   describe("next full hour", () => {
     it("rounds up to the next hour", () => {
-      expect(nextFullHour(new Date(2030, 5, 15, 19, 42, 10))).toBe("2030-06-15T20:00");
+      expect(nextFullHour(new Date(2030, 5, 15, 19, 42, 10))).toBe(
+        "2030-06-15T20:00",
+      );
     });
 
     it("moves on from an exact hour, so the departure is in the future", () => {
-      expect(nextFullHour(new Date(2030, 5, 15, 20, 0, 0))).toBe("2030-06-15T21:00");
+      expect(nextFullHour(new Date(2030, 5, 15, 20, 0, 0))).toBe(
+        "2030-06-15T21:00",
+      );
     });
 
     it("goes to the next day late in the evening", () => {
-      expect(nextFullHour(new Date(2030, 5, 15, 23, 30))).toBe("2030-06-16T00:00");
+      expect(nextFullHour(new Date(2030, 5, 15, 23, 30))).toBe(
+        "2030-06-16T00:00",
+      );
     });
   });
 
@@ -92,12 +99,38 @@ describe("MH-140 hike time helpers", () => {
       ["2030-06-15T05:59:00.000Z", "upcoming"],
       ["2030-06-15T06:00:00.000Z", "ongoing"],
       ["2030-06-15T10:00:00.000Z", "ongoing"],
-      ["2030-06-15T15:00:00.000Z", "past"],
-      ["2030-06-16T00:00:00.000Z", "past"],
-    ])("at %s the hike is %s", (now, phase) => {
+      ["2030-06-15T15:00:00.000Z", "ongoing"],
+      ["2030-06-16T00:00:00.000Z", "ongoing"],
+    ])("at %s an uncompleted hike is %s", (now, phase) => {
       expect(hikePhase(hike, at(now))).toBe(phase);
     });
+
+    it("is past once completedAt is set, regardless of expectedReturnAt", () => {
+      expect(
+        hikePhase(
+          { ...hike, completedAt: "2030-06-15T12:00:00.000Z" },
+          at("2030-06-15T12:30:00.000Z"),
+        ),
+      ).toBe("past");
+    });
   });
+
+  // describe("staff groups", () => {
+  //   const hike = {
+  //     departureAt: "2030-06-15T06:00:00.000Z",
+  //     expectedReturnAt: "2030-06-15T15:00:00.000Z",
+  //   };
+  //
+  //   it.each([
+  //     ["2030-06-15T05:00:00.000Z", "upcoming"],
+  //     ["2030-06-15T10:00:00.000Z", "out"],
+  //     ["2030-06-15T15:00:00.000Z", "overdue"],
+  //     ["2030-06-17T15:00:00.000Z", "overdue"], // exactly 48 h late
+  //     ["2030-06-17T15:01:00.000Z", "earlier"],
+  //   ])("at %s the hike is %s", (now, group) => {
+  //     expect(staffHikeGroup(hike, Date.parse(now))).toBe(group);
+  //   });
+  // });
 
   describe("form validation", () => {
     const now = Date.parse("2030-06-15T07:00");
@@ -111,23 +144,43 @@ describe("MH-140 hike time helpers", () => {
 
     it("accepts a complete form, with or without a contact", () => {
       expect(validateHikeForm(valid, now)).toBeNull();
-      expect(validateHikeForm({ ...valid, phone: "+39 333 123 4567" }, now)).toBeNull();
+      expect(
+        validateHikeForm({ ...valid, phone: "+39 333 123 4567" }, now),
+      ).toBeNull();
       expect(validateHikeForm({ ...valid, phone: "   " }, now)).toBeNull();
     });
 
     it.each([
       [{ destination: "   " }, "Enter your destination."],
-      [{ destination: "x".repeat(201) }, "The destination is too long (max 200 characters)."],
+      [
+        { destination: "x".repeat(201) },
+        "The destination is too long (max 200 characters).",
+      ],
       [{ route: "   " }, "Describe your route."],
-      [{ route: "x".repeat(2001) }, "The route description is too long (max 2000 characters)."],
+      [
+        { route: "x".repeat(2001) },
+        "The route description is too long (max 2000 characters).",
+      ],
       [{ departure: "" }, "Choose your departure date and time."],
       [{ expectedReturn: "" }, "Choose when you expect to be back."],
       [{ departure: "2030-06-15T07:00" }, "Departure must be in the future."],
       [{ departure: "2030-06-14T08:00" }, "Departure must be in the future."],
-      [{ expectedReturn: "2030-06-15T08:00" }, "Expected return must be after departure."],
-      [{ expectedReturn: "2030-06-15T07:30" }, "Expected return must be after departure."],
-      [{ phone: "ab" }, "The emergency contact must be between 3 and 40 characters."],
-      [{ phone: "1".repeat(41) }, "The emergency contact must be between 3 and 40 characters."],
+      [
+        { expectedReturn: "2030-06-15T08:00" },
+        "Expected return must be after departure.",
+      ],
+      [
+        { expectedReturn: "2030-06-15T07:30" },
+        "Expected return must be after departure.",
+      ],
+      [
+        { phone: "ab" },
+        "The emergency contact must be between 3 and 40 characters.",
+      ],
+      [
+        { phone: "1".repeat(41) },
+        "The emergency contact must be between 3 and 40 characters.",
+      ],
     ])("refuses %j", (change, message) => {
       expect(validateHikeForm({ ...valid, ...change }, now)).toBe(message);
     });

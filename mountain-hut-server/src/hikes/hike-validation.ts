@@ -1,21 +1,7 @@
-import { z } from "zod";
-import { hikePartySchema } from "./party-validation.ts";
+import type { RegisterHikeInput } from "#src/hikes/hike-schema";
 
-/**
- * API uses ISO 8601 instants (Z or explicit offset) to avoid ambiguous
- * Europe/Rome DST transitions. Values are normalized to UTC when persisted.
- */
-export const registerHikeSchema = z.object({
-  departureAt: z.iso.datetime({ offset: true }),
-  expectedReturnAt: z.iso.datetime({ offset: true }),
-  destination: z.string().trim().min(1).max(200),
-  routeDescription: z.string().trim().min(1).max(2000),
-  intermediatePoints: z.array(z.string().trim().min(1).max(200)).max(30).optional(),
-  emergencyContactPhone: z.string().trim().min(3).max(40).optional(),
-  party: hikePartySchema.optional(),
-}).strict();
-
-export type RegisterHikeInput = z.infer<typeof registerHikeSchema>;
+// MH-183: agreed limit for one hike (change here if the team picks another value)
+export const MAX_HIKE_HOURS = 24;
 
 /** Return a readable validation error, or null when chronology is valid. */
 export function validateHikeChronology(
@@ -32,6 +18,9 @@ export function validateHikeChronology(
   }
   if (expectedReturn <= departure) {
     return "Expected return must be after departure";
+  }
+  if (expectedReturn - departure > MAX_HIKE_HOURS * 60 * 60 * 1000) {
+    return `A hike can last at most ${MAX_HIKE_HOURS} hours`;
   }
   return null;
 }
