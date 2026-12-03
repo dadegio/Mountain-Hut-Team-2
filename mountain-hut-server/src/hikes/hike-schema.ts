@@ -21,6 +21,27 @@ export const registerHikeSchema = z
 
 export type RegisterHikeInput = z.infer<typeof registerHikeSchema>;
 
+// Inclusive overlap bounds: departureAt <= bound, expectedReturnAt >= bound.
+// Active status is based on actual completion, not the expected return.
+export const staffHikeQuerySchema = z
+  .object({
+    departureAt: z.iso
+      .datetime({ offset: true })
+      .optional()
+      .describe("Latest departure (inclusive)"),
+    expectedReturnAt: z.iso
+      .datetime({ offset: true })
+      .optional()
+      .describe("Earliest expected return (inclusive)"),
+    status: z
+      .enum(["active"])
+      .optional()
+      .describe("Started and not completed, including overdue hikes"),
+  })
+  .strict();
+
+export type StaffHikeQuery = z.infer<typeof staffHikeQuerySchema>;
+
 // MH-22: path parameter of PATCH /hikes/:id/complete
 export const hikeParamsSchema = z.object({
   id: z.coerce.number().int().positive(),

@@ -23,6 +23,7 @@ const navItems: { path: string; label: string; end?: boolean; show: (role: Role)
   { path: "/employee/slots", label: "Manage slots", show: (role) => role !== null && STAFF.includes(role) },
   { path: "/employee/menus", label: "Manage menus", show: (role) => role !== null && STAFF.includes(role) },
   { path: "/employee/reservations", label: "New reservation", show: (role) => role !== null && STAFF.includes(role) },
+  { path: "/employee/hikes", label: "Active hikes", show: (role) => role !== null && STAFF.includes(role) },
   { path: "/login", label: "Login", show: (role) => role === null },
   { path: "/register", label: "Register", show: (role) => role === null },
 ];
@@ -90,7 +91,8 @@ export default function Navbar() {
 
   return (
     <nav className="fixed top-0 left-0 right-0 z-50 bg-white/85 backdrop-blur-lg backdrop-saturate-150 border-b border-white/50 shadow-sm">
-      <div className="max-w-7xl mx-auto px-4 h-14 flex items-center justify-between gap-8">        <NavLink to="/" className="group -ml-5 flex translate-y-0.5 items-center">
+      <div className="max-w-7xl mx-auto px-4 h-14 flex items-center justify-between gap-8">
+        <NavLink to="/" className="group -ml-5 flex translate-y-0.5 items-center">
           <Logo className="h-8" />
         </NavLink>
 

@@ -31,7 +31,9 @@ export function nextFullHour(now: Date = new Date()): string {
 // "" when the value is not a valid date-time
 export function addHours(value: string, hours: number): string {
   const ms = Date.parse(value);
-  return Number.isFinite(ms) ? toLocalInput(new Date(ms + hours * HOUR_MS)) : "";
+  return Number.isFinite(ms)
+    ? toLocalInput(new Date(ms + hours * HOUR_MS))
+    : "";
 }
 
 // 34200000 -> "9 h 30 min"
@@ -48,7 +50,11 @@ export function formatDuration(ms: number): string {
 }
 
 function dayLabel(d: Date): string {
-  return d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+  return d.toLocaleDateString("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
 }
 
 function timeLabel(d: Date): string {
@@ -62,7 +68,10 @@ export function formatHikeTime(value: string): string {
 }
 
 // Same day: "Sun 20 Dec · 08:00 → 17:00". Otherwise both days are shown.
-export function formatHikeRange(departure: string, expectedReturn: string): string {
+export function formatHikeRange(
+  departure: string,
+  expectedReturn: string,
+): string {
   const from = new Date(departure);
   const to = new Date(expectedReturn);
   if (dayLabel(from) === dayLabel(to)) {
@@ -74,7 +83,11 @@ export function formatHikeRange(departure: string, expectedReturn: string): stri
 export type HikePhase = "upcoming" | "ongoing" | "past";
 
 export function hikePhase(
-  hike: { departureAt: string; expectedReturnAt: string; completedAt?: string | null},
+  hike: {
+    departureAt: string;
+    expectedReturnAt: string;
+    completedAt?: string | null;
+  },
   nowMs: number,
 ): HikePhase {
   if (hike.completedAt) return "past";
@@ -92,7 +105,10 @@ export interface HikeFormValues {
 
 // The same rules as the backend, so the hiker gets the message right away.
 // Returns the first problem, or null when the form can be sent.
-export function validateHikeForm(values: HikeFormValues, nowMs: number): string | null {
+export function validateHikeForm(
+  values: HikeFormValues,
+  nowMs: number,
+): string | null {
   const destination = values.destination.trim();
   const route = values.route.trim();
   const phone = values.phone.trim();
@@ -107,12 +123,17 @@ export function validateHikeForm(values: HikeFormValues, nowMs: number): string 
   if (route.length > MAX_ROUTE_LENGTH) {
     return `The route description is too long (max ${MAX_ROUTE_LENGTH} characters).`;
   }
-  if (!Number.isFinite(departure)) return "Choose your departure date and time.";
-  if (!Number.isFinite(expectedReturn)) return "Choose when you expect to be back.";
+  if (!Number.isFinite(departure))
+    return "Choose your departure date and time.";
+  if (!Number.isFinite(expectedReturn))
+    return "Choose when you expect to be back.";
   if (departure <= nowMs) return "Departure must be in the future.";
-  if (expectedReturn <= departure) return "Expected return must be after departure.";
+  if (expectedReturn <= departure)
+    return "Expected return must be after departure.";
   if (phone && (phone.length < 3 || phone.length > 40)) {
     return "The emergency contact must be between 3 and 40 characters.";
   }
   return null;
 }
+
+
