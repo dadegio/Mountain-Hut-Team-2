@@ -125,7 +125,7 @@ test.describe('registering a hike (MH-20)', () => {
     // And shown in My hikes
     await page.getByRole('link', { name: 'See my hikes' }).click()
     await expect(page).toHaveURL(/\/my-hikes/)
-    const upcoming = page.getByRole('region', { name: 'Upcoming hikes' })
+    const upcoming = page.getByRole('tabpanel', { name: 'Upcoming hikes' })
     await expect(upcoming.getByText(destination)).toBeVisible()
     await expect(upcoming.getByText('Via Old mill → Bridge')).toBeVisible()
     await expect(upcoming.getByText('Emergency contact: +39 333 123 4567')).toBeVisible()

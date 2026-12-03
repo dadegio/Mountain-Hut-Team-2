@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, lt } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNull, lt } from "drizzle-orm";
 import { db } from "#src/db/database";
 import { hikesTable, usersTable } from "#src/db/schema";
 import type { RegisterHikeInput } from "#src/hikes/hike-schema";
@@ -25,7 +25,7 @@ export class HikesRepository {
    * MH-183: a hiker cannot be on two hikes at the same time.
    * Two hikes overlap when one starts before the other ends.
    * Dates are stored as UTC ISO strings, so comparing them as text is safe.
-   * TODO: once completedAt (MH-22) is on dev, also skip completed hikes.
+   * Completed and cancelled hikes no longer reserve a hiker's time.
    */
   static async findOverlappingHike(
     userId: number,
@@ -40,6 +40,7 @@ export class HikesRepository {
       .where(
         and(
           eq(hikesTable.userId, userId),
+          isNull(hikesTable.completedAt),
           lt(hikesTable.departureAt, to),
           gt(hikesTable.expectedReturnAt, from),
         ),
