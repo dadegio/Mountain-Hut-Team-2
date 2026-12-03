@@ -56,6 +56,7 @@ function registerErrorMessage(err: unknown): string {
       case 401: return "Please log in to register a hike.";
       case 403: return "Only hikers can register a hike.";
       case 400: return err.message;
+      case 409: return "You already have a hike registered that overlaps this date and time. Choose a different time.";
     }
   }
   return "Something went wrong. Please try again.";

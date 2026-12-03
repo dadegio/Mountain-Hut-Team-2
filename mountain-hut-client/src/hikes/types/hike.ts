@@ -1,4 +1,6 @@
-// MH-139 hike API contract
+// MH-139 / MH-22 hike API contract
+export type HikeOutcome = "COMPLETED" | "CANCELLED";
+
 export interface Hike {
   id: number;
   userId: number;
@@ -10,6 +12,8 @@ export interface Hike {
   emergencyContactPhone: string | null;
   partySize: number; // MH-217: everyone on the hike, the hiker included
   createdAt: string;
+  completedAt?: string | null;
+  outcome?: HikeOutcome | null;
 }
 
 // MH-217 party members: only the other members, never the hiker
@@ -45,4 +49,13 @@ export interface RegisterHikeRequest {
   intermediatePoints?: string[];
   emergencyContactPhone?: string;
   party?: HikePartyRequest;
+}
+
+// GET /hikes (staff only): a hike with the hiker's contact details
+export interface StaffHike extends Hike {
+  hiker: {
+    name: string;
+    surname: string;
+    phoneNumber: string | null;
+  };
 }

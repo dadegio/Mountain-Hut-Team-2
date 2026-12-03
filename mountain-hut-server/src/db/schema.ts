@@ -140,6 +140,7 @@ export const hikesTable = sqliteTable("hikes", {
     .default(sql`'[]'`),
   emergencyContactPhone: text("emergency_contact_phone"),
   partySize: int("party_size").notNull().default(1),
+  completedAt: text("completed_at"),
   createdAt: text("created_at")
     .notNull()
     .default(sql`(CURRENT_TIMESTAMP)`),
@@ -148,7 +149,9 @@ export const hikesTable = sqliteTable("hikes", {
 // The hike owner is the party leader; only additional members are stored here.
 export const hikePartyMembersTable = sqliteTable("hike_party_members", {
   id: int().primaryKey({ autoIncrement: true }),
-  hikeId: int("hike_id").notNull().references(() => hikesTable.id, { onDelete: "cascade" }),
+  hikeId: int("hike_id")
+    .notNull()
+    .references(() => hikesTable.id, { onDelete: "cascade" }),
   name: text().notNull(),
   surname: text(),
   phoneNumber: text("phone_number"),

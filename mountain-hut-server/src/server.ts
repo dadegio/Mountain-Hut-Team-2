@@ -1,9 +1,6 @@
 import Fastify, { type FastifyServerOptions } from "fastify";
 import secureSession from "@fastify/secure-session";
-import swagger from "@fastify/swagger";
-import swaggerUi from "@fastify/swagger-ui";
 import fastifyJwt from "@fastify/jwt";
-import { fileURLToPath } from "node:url";
 import {
   serializerCompiler,
   validatorCompiler,
@@ -25,7 +22,8 @@ import { slotRoutes } from "#src/slots/slot-routes";
 import { staffBookingRoutes } from "#src/booking/routes/staff-booking-routes";
 import { userResponseSchema } from "#src/users/user-schema";
 import { userRoutes } from "#src/users/user-routes";
-
+import { swaggerPlugin } from "./shared/plugins/swagger.ts";
+import { errorHandlerPlugin } from "./shared/plugins/error-handler.ts";
 
 export function buildApp(opts: FastifyServerOptions = {}) {
   const server = Fastify({
@@ -57,17 +55,9 @@ export function buildApp(opts: FastifyServerOptions = {}) {
     }
   });
 
-  // The routes have no schemas yet, so the docs come from a handwritten file
-  server.register(swagger, {
-    mode: "static",
-    specification: {
-      path: fileURLToPath(new URL("../docs/openapi.yaml", import.meta.url)),
-      baseDir: fileURLToPath(new URL("../docs", import.meta.url)),
-    },
-  });
-  server.register(swaggerUi, { routePrefix: "/docs" });
+  server.register(swaggerPlugin);
 
-  server.get("/", async () => ({ hello: "world" }));
+  server.register(errorHandlerPlugin);
 
   const BASE_URL = "/api/v1";
 
@@ -78,7 +68,7 @@ export function buildApp(opts: FastifyServerOptions = {}) {
   server.register(staffBookingRoutes, { prefix: BASE_URL });
   server.register(cancelBookingRoutes, { prefix: BASE_URL });
 
-  server.register(hikeRoutes, { prefix: BASE_URL });
+  server.register(hikeRoutes, { prefix: `${BASE_URL}/hikes` });
 
   server.register(authRoutes, { prefix: `${BASE_URL}/auth` });
   server.register(userRoutes, { prefix: `${BASE_URL}/users` });

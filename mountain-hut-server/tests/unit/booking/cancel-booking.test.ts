@@ -15,12 +15,15 @@ describe("cancelBooking (Unit Tests)", () => {
     userId: 1,
     slotId: 50,
     status: "PLACED",
+    partySize: 2,
+    description: null,
     createdAt: new Date("2026-11-10T10:00:00Z"),
   };
   const validSlot = {
     id: 50,
     date: "2026-11-20",
     from: "12:00", // (in the future compared to fixedNow)
+    to: "13:00",
   };
   const fixedNow = new Date("2026-11-18T10:00:00Z");
 
@@ -30,23 +33,39 @@ describe("cancelBooking (Unit Tests)", () => {
   function setupTransactionMocks(
     userResult: any[],
     reservationResult: any[],
-    slotResult: any[],
   ) {
     const mockLimit = vi
       .fn()
       .mockResolvedValueOnce(userResult) // 1st query: usersTable
-      .mockResolvedValueOnce(reservationResult) // 2nd query: reservationsTable
-      .mockResolvedValueOnce(slotResult); // 3rd query: timeSlotTable
+      .mockResolvedValueOnce(reservationResult) // 2nd query: selected reservation
+      .mockResolvedValueOnce([validSlot]); // 4th query: time slot
 
     mockUpdateWhere = vi.fn().mockResolvedValue(undefined);
     mockUpdateSet = vi.fn().mockReturnValue({ where: mockUpdateWhere });
 
+    let selectCount = 0;
     const fakeTx = {
-      select: () => ({
-        from: () => ({
-          where: () => ({ limit: mockLimit }),
-        }),
-      }),
+      select: () => {
+        const query = selectCount++;
+        return {
+          from: () => {
+            if (query === 0 || query === 1) {
+              return { where: () => ({ limit: mockLimit }) };
+            }
+            if (query === 2) {
+              return { where: vi.fn().mockResolvedValue(reservationResult) };
+            }
+            if (query === 3) {
+              return { where: () => ({ limit: mockLimit }) };
+            }
+            return {
+              innerJoin: () => ({
+                where: vi.fn().mockResolvedValue([]),
+              }),
+            };
+          },
+        };
+      },
       update: () => ({
         set: mockUpdateSet,
       }),
@@ -61,13 +80,12 @@ describe("cancelBooking (Unit Tests)", () => {
     vi.clearAllMocks();
   });
 
-  it("cancels a valid PLACED booking in the future", async () => {
-    setupTransactionMocks([validUser], [validReservation], [validSlot]);
+  it("cancels a valid PLACED booking at any time", async () => {
+    setupTransactionMocks([validUser], [validReservation]);
 
     const result = await cancelBooking({
       bookingId: 100,
       userId: 1,
-      now: fixedNow,
     });
 
     expect(result).toEqual({ id: 100, status: "CANCELED" });
@@ -76,10 +94,10 @@ describe("cancelBooking (Unit Tests)", () => {
   });
 
   it("throws 404 if user does not exist", async () => {
-    setupTransactionMocks([], [], []);
+    setupTransactionMocks([], []);
 
     await expect(
-      cancelBooking({ bookingId: 100, userId: 999, now: fixedNow }),
+      cancelBooking({ bookingId: 100, userId: 999 }),
     ).rejects.toMatchObject({
       statusCode: 404,
       message: "User not found",
@@ -87,10 +105,10 @@ describe("cancelBooking (Unit Tests)", () => {
   });
 
   it("throws 403 if user is not a HIKER", async () => {
-    setupTransactionMocks([{ id: 2, type: "EMPLOYEE" }], [], []);
+    setupTransactionMocks([{ id: 2, type: "EMPLOYEE" }], []);
 
     await expect(
-      cancelBooking({ bookingId: 100, userId: 2, now: fixedNow }),
+      cancelBooking({ bookingId: 100, userId: 2 }),
     ).rejects.toMatchObject({
       statusCode: 403,
       message: "Only hikers can cancel bookings",
@@ -99,10 +117,10 @@ describe("cancelBooking (Unit Tests)", () => {
 
   it("throws 404 if booking belongs to another user (prevents enumeration)", async () => {
     const otherUserReservation = { ...validReservation, userId: 99 };
-    setupTransactionMocks([validUser], [otherUserReservation], []);
+    setupTransactionMocks([validUser], [otherUserReservation]);
 
     await expect(
-      cancelBooking({ bookingId: 100, userId: 1, now: fixedNow }),
+      cancelBooking({ bookingId: 100, userId: 1 }),
     ).rejects.toMatchObject({
       statusCode: 404,
       message: "Booking not found",
@@ -111,42 +129,13 @@ describe("cancelBooking (Unit Tests)", () => {
 
   it("throws 409 if booking is already CANCELED or FULFILLED", async () => {
     const canceledReservation = { ...validReservation, status: "CANCELED" };
-    setupTransactionMocks([validUser], [canceledReservation], []);
+    setupTransactionMocks([validUser], [canceledReservation]);
 
     await expect(
-      cancelBooking({ bookingId: 100, userId: 1, now: fixedNow }),
+      cancelBooking({ bookingId: 100, userId: 1 }),
     ).rejects.toMatchObject({
       statusCode: 409,
       message: "Only placed bookings may be canceled",
     });
-  });
-
-  it("throws 409 if the time slot has already started (boundary check)", async () => {
-    const exactStartTime = new Date("2026-11-20T12:00:00Z");
-    setupTransactionMocks([validUser], [validReservation], [validSlot]);
-
-    await expect(
-      cancelBooking({ bookingId: 100, userId: 1, now: exactStartTime }),
-    ).rejects.toMatchObject({
-      statusCode: 409,
-      message: "Time slot has already started",
-    });
-  });
-
-  it("throws 404 if time slot is not found", async () => {
-    // 1) valid user
-    // 2) valid PLACED booking
-    // 3) 3rd query (on timeSlotTable) returns an empty returns an empty array
-    setupTransactionMocks([validUser], [validReservation], []);
-
-    await expect(
-      cancelBooking({ bookingId: 100, userId: 1, now: fixedNow }),
-    ).rejects.toMatchObject({
-      statusCode: 404,
-      message: "Time slot not found",
-    });
-
-    // ensure that no update is performed if a slot is missing
-    expect(mockUpdateSet).not.toHaveBeenCalled();
   });
 });

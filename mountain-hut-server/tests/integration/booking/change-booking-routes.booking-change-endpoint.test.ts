@@ -3,7 +3,8 @@ import type { Client } from "@libsql/client";
 import argon2 from "argon2";
 import { asc, eq } from "drizzle-orm";
 import {
-  reservationsTable, usersTable, timeSlotTable, tablesTable, tableAvailabilityTable,
+  allergensTable, reservationAllergensTable, reservationsTable, usersTable,
+  timeSlotTable, tablesTable, tableAvailabilityTable,
 } from "../../../src/db/schema.ts";
 import { resetTestDatabase } from "../../test-database.ts";
 
@@ -21,6 +22,8 @@ const { __integrationTestClient: client, __integrationTestCleanup: cleanup } =
     __integrationTestClient: Client;
     __integrationTestCleanup: () => void;
   };
+const { SmtpEmailSender } = await import("../../../src/notifications/sender.ts");
+const mail = vi.spyOn(SmtpEmailSender.prototype, "send").mockResolvedValue(undefined);
 const { buildApp } = await import("../../../src/server.ts");
 const app = buildApp({ logger: false });
 
@@ -51,6 +54,7 @@ async function resetFixture() {
     { id: 2, code: "T2", seats: 4 },
     { id: 3, code: "T3", seats: 6 },
   ]);
+  await testDb.insert(allergensTable).values({ id: 1, name: "Peanuts" });
   await testDb.insert(timeSlotTable).values([
     { id: 1, date: futureDate, from: "12:00", to: "13:00" },
     { id: 2, date: futureDate, from: "13:00", to: "14:00" },
@@ -120,10 +124,14 @@ beforeAll(async () => {
   await app.ready();
 });
 
-beforeEach(resetFixture);
+beforeEach(async () => {
+  mail.mockReset().mockResolvedValue(undefined);
+  await resetFixture();
+});
 
 afterAll(async () => {
   await app.close();
+  mail.mockRestore();
   await client.close();
   cleanup();
 });
@@ -161,7 +169,7 @@ describe("MH-46: PATCH /api/v1/bookings/:bookingId", () => {
     expect(after).toMatchObject({ slotId: 2, partySize: 5, createdAt: before.createdAt });
   });
 
-  it("200: increases a booking across two tables without restarting the 48h clock", async () => {
+  it("200: increases a booking across two tables while preserving the creation timestamp", async () => {
     const created = await postBooking(1, 1, 5);
     const id = created.json().reservations[0].reservationId;
     const initialTimestamp = (await reservations())[0].createdAt;
@@ -209,20 +217,40 @@ describe("MH-46: PATCH /api/v1/bookings/:bookingId", () => {
     expect(await reservations()).toEqual(before);
   });
 
-  it("409: rejects changes after 48 hours even if the meal is in the future", async () => {
+  it("200: old bookings may still change when the slot is more than 48 hours away", async () => {
     const created = await postBooking(1, 1, 2);
     const id = created.json().reservations[0].reservationId;
     await testDb.update(reservationsTable)
       .set({ createdAt: new Date(Date.now() - 49 * 60 * 60 * 1000).toISOString().slice(0, 19).replace("T", " ") })
       .where(eq(reservationsTable.id, id));
+    expect((await patchBooking(id, { partySize: 3 })).statusCode).toBe(200);
+  });
+
+  it("409: rejects changes when the original slot is tomorrow, even to a later slot", async () => {
+    const created = await postBooking(1, 1, 2);
+    const id = created.json().reservations[0].reservationId;
+    await testDb.update(timeSlotTable).set({ date: romeDate(1) }).where(eq(timeSlotTable.id, 1));
     const before = await reservations();
-    const changed = await patchBooking(id, { partySize: 3 });
+    for (const body of [{ partySize: 3 }, { slotId: 2 }, { description: "New requirements" }]) {
+      const changed = await patchBooking(id, body);
+      expect(changed.statusCode).toBe(409);
+      expect(changed.json().error).toMatch(/48 hours/);
+    }
+    expect(await reservations()).toEqual(before);
+  });
+
+  it("409: rejects moving to a slot tomorrow even when the original slot is far away", async () => {
+    const created = await postBooking(1, 1, 2);
+    const id = created.json().reservations[0].reservationId;
+    await testDb.update(timeSlotTable).set({ date: romeDate(1) }).where(eq(timeSlotTable.id, 2));
+    const before = await reservations();
+    const changed = await patchBooking(id, { slotId: 2 });
     expect(changed.statusCode).toBe(409);
     expect(changed.json().error).toMatch(/48 hours/);
     expect(await reservations()).toEqual(before);
   });
 
-  it("409: rejects a slot that has passed the MH-01 cutoff", async () => {
+  it("409: rejects a target slot in the past", async () => {
     const created = await postBooking(1, 1, 2);
     const id = created.json().reservations[0].reservationId;
     expect((await patchBooking(id, { slotId: 4 })).statusCode).toBe(409);
@@ -312,5 +340,49 @@ describe("MH-46: PATCH /api/v1/bookings/:bookingId", () => {
     const id = created.json().reservations[0].reservationId;
     const response = await patchBooking(id, { description: "x".repeat(1001) });
     expect(response.statusCode).toBe(400);
+  });
+});
+
+
+describe("MH-175: booking update emails", () => {
+  it("sends one update with the committed booking details", async () => {
+    const created = await postBooking(1, 1, 2);
+    expect(created.statusCode).toBe(201);
+    const id = created.json().reservations[0].reservationId;
+    await testDb.insert(reservationAllergensTable).values({
+      reservationId: id,
+      allergenId: 1,
+    });
+    mail.mockClear();
+    const response = await patchBooking(id, { slotId: 2, partySize: 5, description: "Window seat" });
+    expect(response.statusCode).toBe(200);
+    expect(await reservations()).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id, slotId: 2, partySize: 5 }),
+    ]));
+    expect(mail).toHaveBeenCalledTimes(1);
+    expect(mail).toHaveBeenCalledWith(expect.objectContaining({
+      to: emails[1], subject: `Booking updated MH-${id}`,
+      text: expect.stringMatching(/Party Size: 5[\s\S]*Allergens: Peanuts/),
+      html: expect.stringContaining("Window seat"),
+    }));
+  });
+
+  it("does not send an update for a rejected request or a no-op", async () => {
+    const created = await postBooking(1, 1, 2);
+    const id = created.json().reservations[0].reservationId;
+    mail.mockClear();
+    expect((await patchBooking(id, { partySize: 1000 })).statusCode).toBe(409);
+    expect((await patchBooking(id, { partySize: 2 })).statusCode).toBe(200);
+    expect(mail).not.toHaveBeenCalled();
+  });
+
+  it("keeps the successful change when SMTP rejects", async () => {
+    const created = await postBooking(1, 1, 2);
+    const id = created.json().reservations[0].reservationId;
+    mail.mockClear();
+    mail.mockRejectedValueOnce(new Error("SMTP unavailable"));
+    expect((await patchBooking(id, { partySize: 4 })).statusCode).toBe(200);
+    expect(mail).toHaveBeenCalledTimes(1);
+    expect((await reservations()).reduce((sum, row) => sum + row.partySize, 0)).toBe(4);
   });
 });
