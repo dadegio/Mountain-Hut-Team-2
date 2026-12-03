@@ -279,3 +279,34 @@ export const scheduledNotificationsTable = sqliteTable(
     ),
   ],
 );
+
+export const SCHEDULED_NOTIFICATION_DELIVERY_STATUSES = [
+  "PENDING",
+  "FAILED",
+  "SENT",
+] as const;
+export type ScheduledNotificationDeliveryStatus =
+  (typeof SCHEDULED_NOTIFICATION_DELIVERY_STATUSES)[number];
+
+export const scheduledNotificationDeliveriesTable = sqliteTable(
+  "scheduled_notification_deliveries",
+  {
+    id: int().primaryKey({ autoIncrement: true }),
+    scheduledNotificationId: int("scheduled_notification_id")
+      .notNull()
+      .references(() => scheduledNotificationsTable.id, { onDelete: "cascade" }),
+    recipientEmail: text("recipient_email").notNull(),
+    status: text()
+      .notNull()
+      .$type<ScheduledNotificationDeliveryStatus>()
+      .default("PENDING"),
+    lastError: text("last_error"),
+  },
+  (t) => [
+    unique().on(t.scheduledNotificationId, t.recipientEmail),
+    check(
+      "scheduled_notification_deliveries_status_check",
+      sql`${t.status} IN ('PENDING', 'FAILED', 'SENT')`,
+    ),
+  ],
+);

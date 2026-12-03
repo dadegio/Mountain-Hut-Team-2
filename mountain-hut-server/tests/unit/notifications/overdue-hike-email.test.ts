@@ -1,11 +1,14 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Client } from "@libsql/client";
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 
 import {
   hikesTable,
+  scheduledNotificationDeliveriesTable,
+  scheduledNotificationsTable,
   usersTable,
 } from "../../../src/db/schema.ts";
+import { buildOverdueNotificationJobs } from "../../../src/hikes/overdue-notifications.ts";
 import type { EmailSender } from "../../../src/notifications/sender.ts";
 import { resetTestDatabase } from "../../test-database.ts";
 
@@ -90,7 +93,21 @@ beforeEach(async () => {
       type: "WARDEN",
     },
   ]);
-  await db.insert(hikesTable).values(hike);
+  const [insertedHike] = await db
+    .insert(hikesTable)
+    .values(hike)
+    .returning({
+      id: hikesTable.id,
+      expectedReturnAt: hikesTable.expectedReturnAt,
+    });
+  await db
+    .insert(scheduledNotificationsTable)
+    .values(
+      buildOverdueNotificationJobs(
+        insertedHike.id,
+        insertedHike.expectedReturnAt,
+      ),
+    );
 });
 
 afterAll(async () => {
@@ -191,17 +208,56 @@ describe("overdue hike email", () => {
     expect(sender.send).not.toHaveBeenCalled();
   });
 
-  it("surfaces delivery failures after attempting each WARDEN recipient", async () => {
+  it("tracks failures per recipient and retries only failed deliveries", async () => {
     const sender: EmailSender = {
       send: vi
         .fn()
         .mockResolvedValueOnce(undefined)
-        .mockRejectedValueOnce(new Error("SMTP unavailable")),
+        .mockRejectedValueOnce(new Error("SMTP unavailable"))
+        .mockResolvedValueOnce(undefined),
     };
 
     await expect(sendOverdueHikeEmail(1, 1, sender)).rejects.toThrow(
       "Failed to send overdue email for hike 1 to 1 WARDEN recipient(s)",
     );
     expect(sender.send).toHaveBeenCalledTimes(2);
+
+    const firstAttempt = await db
+      .select({
+        recipientEmail: scheduledNotificationDeliveriesTable.recipientEmail,
+        status: scheduledNotificationDeliveriesTable.status,
+        lastError: scheduledNotificationDeliveriesTable.lastError,
+      })
+      .from(scheduledNotificationDeliveriesTable)
+      .orderBy(asc(scheduledNotificationDeliveriesTable.recipientEmail));
+    expect(firstAttempt).toEqual([
+      {
+        recipientEmail: "warden.one@example.test",
+        status: "SENT",
+        lastError: null,
+      },
+      {
+        recipientEmail: "warden.two@example.test",
+        status: "FAILED",
+        lastError: "SMTP unavailable",
+      },
+    ]);
+
+    await sendOverdueHikeEmail(1, 1, sender);
+
+    expect(sender.send).toHaveBeenCalledTimes(3);
+    expect(vi.mocked(sender.send).mock.calls[2][0].to).toBe(
+      "warden.two@example.test",
+    );
+    const finalDeliveries = await db
+      .select({
+        status: scheduledNotificationDeliveriesTable.status,
+        lastError: scheduledNotificationDeliveriesTable.lastError,
+      })
+      .from(scheduledNotificationDeliveriesTable);
+    expect(finalDeliveries).toEqual([
+      { status: "SENT", lastError: null },
+      { status: "SENT", lastError: null },
+    ]);
   });
 });

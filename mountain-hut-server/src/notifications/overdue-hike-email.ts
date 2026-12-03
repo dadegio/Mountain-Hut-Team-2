@@ -1,7 +1,12 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { db } from "../db/database.ts";
-import { hikesTable, usersTable } from "../db/schema.ts";
+import {
+  hikesTable,
+  scheduledNotificationDeliveriesTable,
+  scheduledNotificationsTable,
+  usersTable,
+} from "../db/schema.ts";
 import {
   OVERDUE_NOTIFICATION_THRESHOLDS_HOURS,
   type OverdueNotificationThresholdHours,
@@ -83,7 +88,7 @@ export function renderOverdueHikeEmail(details: OverdueHikeEmailDetails) {
   return { subject, text, html };
 }
 
-// MH-202 must call this after checking hike completion and before marking the job SENT.
+// Call after checking hike completion and before marking the job SENT.
 // MH-205 handles the in-app delivery for the same overdue event.
 export async function sendOverdueHikeEmail(
   hikeId: number,
@@ -119,14 +124,95 @@ export async function sendOverdueHikeEmail(
     throw new Error(`Hike ${hikeId} was not found`);
   }
 
-  const recipients = await UserRepository.getWardenEmailAddresses();
-  if (recipients.length === 0) {
+  const [scheduledNotification] = await db
+    .select({ id: scheduledNotificationsTable.id })
+    .from(scheduledNotificationsTable)
+    .where(
+      and(
+        eq(scheduledNotificationsTable.hikeId, hikeId),
+        eq(scheduledNotificationsTable.sequenceNumber, sequenceNumber),
+      ),
+    )
+    .limit(1);
+
+  if (!scheduledNotification) {
+    throw new Error(
+      `Scheduled notification for hike ${hikeId} sequence ${sequenceNumber} was not found`,
+    );
+  }
+
+  let deliveries = await db
+    .select()
+    .from(scheduledNotificationDeliveriesTable)
+    .where(
+      eq(
+        scheduledNotificationDeliveriesTable.scheduledNotificationId,
+        scheduledNotification.id,
+      ),
+    );
+
+  if (deliveries.length === 0) {
+    const recipients = await UserRepository.getWardenEmailAddresses();
+    if (recipients.length === 0) {
+      throw new Error("No WARDEN email recipients are configured");
+    }
+
+    await db
+      .insert(scheduledNotificationDeliveriesTable)
+      .values(
+        recipients.map((recipientEmail) => ({
+          scheduledNotificationId: scheduledNotification.id,
+          recipientEmail,
+        })),
+      )
+      .onConflictDoNothing();
+
+    deliveries = await db
+      .select()
+      .from(scheduledNotificationDeliveriesTable)
+      .where(
+        eq(
+          scheduledNotificationDeliveriesTable.scheduledNotificationId,
+          scheduledNotification.id,
+        ),
+      );
+  }
+
+  if (deliveries.length === 0) {
     throw new Error("No WARDEN email recipients are configured");
   }
 
   const message = renderOverdueHikeEmail({ ...hike, overdueHours });
+  const pendingDeliveries = deliveries.filter(
+    (delivery) => delivery.status !== "SENT",
+  );
   const results = await Promise.allSettled(
-    recipients.map((to) => sender.send({ to, ...message })),
+    pendingDeliveries.map(async (delivery) => {
+      try {
+        await sender.send({ to: delivery.recipientEmail, ...message });
+      } catch (error) {
+        try {
+          await db
+            .update(scheduledNotificationDeliveriesTable)
+            .set({
+              status: "FAILED",
+              lastError: error instanceof Error ? error.message : String(error),
+            })
+            .where(eq(scheduledNotificationDeliveriesTable.id, delivery.id));
+        } catch (persistenceError) {
+          throw new AggregateError(
+            [error, persistenceError],
+            `Email delivery failed and its error could not be recorded for ${delivery.recipientEmail}`,
+          );
+        }
+        throw error;
+      }
+
+      await db
+        .update(scheduledNotificationDeliveriesTable)
+        .set({ status: "SENT", lastError: null })
+        .where(eq(scheduledNotificationDeliveriesTable.id, delivery.id));
+    }),
   );
   const failures = results.filter(
     (result): result is PromiseRejectedResult => result.status === "rejected",
