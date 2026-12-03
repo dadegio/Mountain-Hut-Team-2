@@ -1,6 +1,8 @@
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import { db } from "../../db/database.ts";
 import {
+  allergensTable,
+  reservationAllergensTable,
   reservationsTable,
   tableAvailabilityTable,
   tablesTable,
@@ -31,6 +33,13 @@ export interface ChangeBookingInput {
  * is also preserved, so changes cannot reset the 48-hour MH-06 clock.
  */
 export async function changeBooking(input: ChangeBookingInput) {
+  const { booking } = await changeBookingWithDetails(input);
+  return booking;
+}
+
+// Return the committed booking and its slot snapshot to the notification route.
+// Keep the original public service/HTTP response unchanged.
+export async function changeBookingWithDetails(input: ChangeBookingInput) {
   const { bookingId, userId } = input;
 
   return db.transaction(async (tx) => {
@@ -57,6 +66,15 @@ export async function changeBooking(input: ChangeBookingInput) {
         eq(reservationsTable.slotId, selected.slotId),
         eq(reservationsTable.status, "PLACED"),
       ));
+
+    const allergenRows = await tx.select({ name: allergensTable.name })
+      .from(reservationAllergensTable)
+      .innerJoin(allergensTable, eq(reservationAllergensTable.allergenId, allergensTable.id))
+      .where(inArray(
+        reservationAllergensTable.reservationId,
+        originalRows.map((row) => row.id),
+      ));
+    const allergens = [...new Set(allergenRows.map((row) => row.name))];
 
     const originalCreatedAt = originalRows
       .map((row) => row.createdAt)
@@ -181,18 +199,27 @@ export async function changeBooking(input: ChangeBookingInput) {
       await tx.delete(reservationsTable).where(eq(reservationsTable.id, staleRow.id));
     }
 
+    const hasChanges = slotId !== selected.slotId ||
+      partySize !== originalRows.reduce((sum, row) => sum + row.partySize, 0) ||
+      description !== selected.description;
+
     return {
-      bookingId,
-      status: "PLACED" as const,
-      userId,
-      slotId,
-      partySize,
-      description,
-      reservations: changed.map((row) => ({
-        reservationId: row.id,
-        tableId: row.tableId,
-        seats: row.seats,
-      })),
+      hasChanges,
+      slot: { date: slot.date, from: slot.from, to: slot.to },
+      allergens,
+      booking: {
+        bookingId,
+        status: "PLACED" as const,
+        userId,
+        slotId,
+        partySize,
+        description,
+        reservations: changed.map((row) => ({
+          reservationId: row.id,
+          tableId: row.tableId,
+          seats: row.seats,
+        })),
+      },
     };
   }, { behavior: "immediate" });
 }
