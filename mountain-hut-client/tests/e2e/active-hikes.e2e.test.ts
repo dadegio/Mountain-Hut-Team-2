@@ -164,7 +164,7 @@ test.describe('active hikes for staff (MH-21)', () => {
     await expect(page.getByRole('region', { name: 'Past' }).getByText(destination)).toHaveCount(0)
 
     // The API agrees: overdue but not completed is still active
-    const active = await page.request.get('/api/v1/hikes/active')
+    const active = await page.request.get('/api/v1/hikes?status=active')
     expect(active.status()).toBe(200)
     const destinations = (await active.json()).map((h: { destination: string }) => h.destination)
     expect(destinations).toContain(destination)
@@ -242,7 +242,7 @@ test.describe('who can see active hikes (MH-21)', () => {
 
     // The API refuses too
     expect((await page.request.get('/api/v1/hikes')).status()).toBe(403)
-    expect((await page.request.get('/api/v1/hikes/active')).status()).toBe(403)
+    expect((await page.request.get('/api/v1/hikes?status=active')).status()).toBe(403)
   })
 
   test('a guest does not see the link and is sent to the login', async ({ page }) => {
@@ -255,6 +255,6 @@ test.describe('who can see active hikes (MH-21)', () => {
     await expect(onHikeNow(page)).toHaveCount(0)
 
     expect((await page.request.get('/api/v1/hikes')).status()).toBe(401)
-    expect((await page.request.get('/api/v1/hikes/active')).status()).toBe(401)
+    expect((await page.request.get('/api/v1/hikes?status=active')).status()).toBe(401)
   })
 })

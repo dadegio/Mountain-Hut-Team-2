@@ -13,7 +13,7 @@ import { hikeRoutes } from "#src/hikes/hike-routes";
  * MH-214: unit tests for the routes of story MH-22 (task MH-191).
  * The service is mocked: only roles, validation and status codes are tested here.
  */
-vi.mock("#src/hikes/hikes", () => ({
+vi.mock("#src/hikes/hike-repository", () => ({
   HikeRepository: {
     registerHike: vi.fn(),
     findOverlappingHike: vi.fn(),

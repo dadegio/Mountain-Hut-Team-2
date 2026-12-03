@@ -9,7 +9,7 @@ import {
   nextFullHour,
   toLocalInput,
   validateHikeForm,
-  staffHikeGroup,
+  // staffHikeGroup, // MH-24: restore with the overdue helper
 } from "../../../src/hikes/utils/hike-time.ts";
 
 const HOUR = 60 * 60 * 1000;
