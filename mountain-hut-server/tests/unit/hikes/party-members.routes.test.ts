@@ -45,7 +45,7 @@ beforeEach(async () => {
     }
   });
 
-  await app.register(hikeRoutes);
+  await app.register(hikeRoutes, { prefix: "/hikes" });
   await app.ready();
 });
 afterEach(async () => {
