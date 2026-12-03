@@ -55,5 +55,18 @@ export function partyHint(partySize: number, members: PartyMemberDraft[]): strin
   const companions = partySize - 1;
   if (companions < 1) return "Just you on this hike.";
   const named = members.filter((member) => member.name.trim()).length;
-  return `${named} of ${companions} ${companions === 1 ? "companion" : "companions"} named – details are optional`;
+  return `${named} of ${companions} ${companionWord(companions)} named – details are optional`;
+}
+
+function companionWord(count: number): string {
+  return count === 1 ? "companion" : "companions";
+}
+
+export function partySizeLabel(partySize: number, alone: string): string {
+  return partySize > 1 ? `Party of ${partySize}` : alone;
+}
+
+export function namedCompanionsLabel(partySize: number, named: number): string {
+  const companions = partySize - 1;
+  return named > 0 ? `${named} of ${companions} ${companionWord(companions)} named` : "no companions named";
 }

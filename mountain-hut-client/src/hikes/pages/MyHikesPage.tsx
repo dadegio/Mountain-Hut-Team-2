@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import AuthShell from "../../shared/components/AuthShell.tsx";
 import Icon, { type IconName } from "../../shared/components/Icon.tsx";
-import { completeHike, getHikeParty, getMyHikes } from "../api/hikes-api.ts";
+import { completeHike, getMyHikes } from "../api/hikes-api.ts";
+import { useHikeParties } from "../hooks/useHikeParties.ts";
+import { namedCompanionsLabel, partySizeLabel } from "../utils/hike-party.ts";
 import type { Hike, PartyMember } from "../types/hike.ts";
 import {
   formatDuration,
@@ -31,10 +33,6 @@ interface LoadedHikes {
   error: string | null;
 }
 
-// The named party members of each hike, by hike id. Loaded after the hikes,
-// one request per hike; a hike is missing here until its members arrive.
-type MembersByHike = Record<number, PartyMember[]>;
-
 function PartyDetails({ partySize, members }: { partySize: number; members?: PartyMember[] }) {
   const companions = partySize - 1;
   return (
@@ -43,29 +41,26 @@ function PartyDetails({ partySize, members }: { partySize: number; members?: Par
       <div className="min-w-0 space-y-2">
         <p>
           <span className="font-semibold text-stone-800">
-            {companions > 0 ? `Party of ${partySize}` : "Just you"}
+            {partySizeLabel(partySize, "Just you")}
           </span>
           {/* Shown once the members have loaded */}
           {companions > 0 && members && (
             <span className="text-stone-500">
               {" · "}
-              {members.length > 0
-                ? `${members.length} of ${companions} ${companions === 1 ? "companion" : "companions"} named`
-                : "no companions named"}
+              {namedCompanionsLabel(partySize, members.length)}
             </span>
           )}
         </p>
         {members && members.length > 0 && (
-          <ul aria-label="Party members" className="flex flex-wrap gap-2">
+          // A plain list, quieter than the hike details around it
+          <ul aria-label="Party members" className="space-y-1">
             {members.map((member) => (
               <li
                 key={member.id}
-                className="inline-flex items-center gap-2 rounded-full border border-stone-200 bg-stone-50 py-1 pl-1.5 pr-3.5 animate-pop-in"
+                className="flex flex-wrap items-center gap-x-3 gap-y-0.5 animate-fade-up"
               >
-                <span className="flex items-center justify-center w-7 h-7 rounded-full bg-green-100 text-green-700">
-                  <Icon name="user" className="w-4 h-4" />
-                </span>
-                <span className="font-medium text-stone-800">
+                <span className="inline-flex items-center gap-1.5 text-stone-700">
+                  <Icon name="user" className="w-4 h-4 text-stone-400" />
                   {member.surname ? `${member.name} ${member.surname}` : member.name}
                 </span>
                 {member.phoneNumber && (
@@ -117,10 +112,17 @@ function HikeCard({
     }
   }
 
+  // One light tint per tab, matching its stripe and badge: green, amber, grey
   const cardClass = {
+    upcoming: "border-green-200 bg-green-50/60 shadow-xs",
     ongoing: "border-amber-300 bg-amber-50/60 shadow-xs",
-    upcoming: "border-stone-200 bg-white shadow-xs",
-    past: "border-stone-200 bg-stone-50/60",
+    past: "border-stone-300 bg-stone-100/60",
+  }[hike.phase];
+
+  const iconClass = {
+    upcoming: "bg-green-100 text-green-700",
+    ongoing: "bg-amber-100 text-amber-700",
+    past: "bg-stone-200 text-stone-600",
   }[hike.phase];
 
   return (
@@ -131,8 +133,7 @@ function HikeCard({
       <div className="flex items-start justify-between gap-4">
         <div className="flex items-start gap-4 min-w-0">
           <span
-            className={`flex items-center justify-center w-11 h-11 shrink-0 rounded-xl ${hike.phase === "ongoing" ? "bg-amber-100 text-amber-700" : "bg-green-50 text-green-700"
-              }`}
+            className={`flex items-center justify-center w-11 h-11 shrink-0 rounded-xl ${iconClass}`}
           >
             <Icon name="pin" className="w-6 h-6" />
           </span>
@@ -163,77 +164,81 @@ function HikeCard({
         </span>
       </div>
 
-      <div className="mt-3 space-y-2 border-t border-stone-200/70 pt-3 sm:ml-15">
-        {hike.phase === "ongoing" && (
-          <p className="flex items-center gap-2 text-base font-semibold text-amber-800">
-            <Icon name="clock" className="w-5 h-5" />
-            Expected back {formatHikeTime(hike.expectedReturnAt)}
-          </p>
-        )}
+      {/* Two columns on wide screens: the hike on the left; what matters for
+          safety (return, who to call, outcome) and the action on the right */}
+      <div className="mt-3 grid gap-x-8 gap-y-3 border-t border-stone-200/70 pt-3 sm:ml-15 md:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="min-w-0 space-y-2">
+          {hike.intermediatePoints.length > 0 && (
+            <p className={`${detail} text-stone-700`}>
+              <Icon name="map" className="w-4 h-4 mt-0.5 text-stone-400" />
+              Via {hike.intermediatePoints.join(" → ")}
+            </p>
+          )}
 
-        {hike.intermediatePoints.length > 0 && (
-          <p className={`${detail} text-stone-700`}>
-            <Icon name="map" className="w-4 h-4 mt-0.5 text-stone-400" />
-            Via {hike.intermediatePoints.join(" → ")}
-          </p>
-        )}
+          <p className="whitespace-pre-line text-sm text-stone-600">{hike.routeDescription}</p>
 
-        <p className="whitespace-pre-line text-sm text-stone-600">{hike.routeDescription}</p>
+          <PartyDetails partySize={hike.partySize} members={members} />
+        </div>
 
-        <PartyDetails partySize={hike.partySize} members={members} />
+        <div className="flex flex-col gap-3 md:items-end md:justify-between">
+          <div className="space-y-2 md:text-right">
+            {hike.phase === "ongoing" && (
+              <p className="flex items-center gap-2 text-base font-semibold text-amber-800">
+                <Icon name="clock" className="w-5 h-5" />
+                Expected back {formatHikeTime(hike.expectedReturnAt)}
+              </p>
+            )}
 
-        {hike.emergencyContactPhone && (
-          <p className={`${detail} text-stone-500`}>
-            <Icon name="phone" className="w-4 h-4 mt-0.5 text-stone-400" />
-            Emergency contact: {hike.emergencyContactPhone}
-          </p>
-        )}
+            {hike.emergencyContactPhone && (
+              <p className={`${detail} text-stone-500`}>
+                <Icon name="phone" className="w-4 h-4 mt-0.5 text-stone-400" />
+                Emergency contact: {hike.emergencyContactPhone}
+              </p>
+            )}
 
-        {hike.phase === "past" && hike.completedAt && (
-          <p className="flex items-center gap-2 text-sm font-medium text-green-700">
-            <Icon name="check" className="w-4 h-4" />
-            {hike.outcome === "CANCELLED"
-              ? `Cancelled · ${formatHikeTime(hike.completedAt)}`
-              : `Safe arrival confirmed · ${formatHikeTime(hike.completedAt)}`}
-          </p>
-        )}
-
-        {(hike.phase === "ongoing" || hike.phase === "upcoming") && (
-          <div className="pt-2 space-y-2">
-            <button
-              type="button"
-              disabled={submitting}
-              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold text-white disabled:opacity-60 disabled:cursor-not-allowed transition-colors cursor-pointer shadow-xs ${
-                hike.phase === "upcoming"
-                  ? "bg-red-600 hover:bg-red-500 active:bg-red-700"
-                  : "bg-violet-600 hover:bg-violet-500 active:bg-violet-700"
-              }`}
-              onClick={handleCompleteClick}
-            >
-              {hike.phase === "upcoming" ? (
-                <Icon name="close" className="w-4 h-4" />
-              ) : (
-                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M20 6L9 17l-5-5" />
-                </svg>
-              )}
-              {submitting ? "Saving..." : hike.phase === "upcoming" ? "Cancel hike" : "Hike completed"}
-            </button>
-            {completeError && (
-              <p role="alert" className="text-sm text-red-600">
-                {completeError}
+            {hike.phase === "past" && hike.completedAt && (
+              <p className="flex items-center gap-2 text-sm font-medium text-green-700">
+                <Icon name="check" className="w-4 h-4" />
+                {hike.outcome === "CANCELLED"
+                  ? `Cancelled · ${formatHikeTime(hike.completedAt)}`
+                  : `Safe arrival confirmed · ${formatHikeTime(hike.completedAt)}`}
               </p>
             )}
           </div>
-        )}
+
+          {(hike.phase === "ongoing" || hike.phase === "upcoming") && (
+            <div className="space-y-2 md:text-right">
+              <button
+                type="button"
+                disabled={submitting}
+                className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold text-white disabled:opacity-60 disabled:cursor-not-allowed transition-colors cursor-pointer shadow-xs ${
+                  hike.phase === "upcoming"
+                    ? "bg-red-600 hover:bg-red-500 active:bg-red-700"
+                    : "bg-violet-600 hover:bg-violet-500 active:bg-violet-700"
+                }`}
+                onClick={handleCompleteClick}
+              >
+                {hike.phase === "upcoming" ? (
+                  <Icon name="close" className="w-4 h-4" />
+                ) : (
+                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M20 6L9 17l-5-5" />
+                  </svg>
+                )}
+                {submitting ? "Saving..." : hike.phase === "upcoming" ? "Cancel hike" : "Hike completed"}
+              </button>
+              {completeError && (
+                <p role="alert" className="text-sm text-red-600">
+                  {completeError}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </li>
   );
 }
-
-const CARD_APPROX_HEIGHT = 206;
-const MAX_VISIBLE = 2;
-const LIST_MAX_HEIGHT = MAX_VISIBLE * CARD_APPROX_HEIGHT + (MAX_VISIBLE - 1) * 16;
 
 const TABS: { phase: HikePhase; title: string; label: string; icon: IconName; emptyText: string }[] = [
   { phase: "upcoming", title: "Upcoming", label: "Upcoming hikes", icon: "calendar", emptyText: "No upcoming hikes." },
@@ -243,7 +248,6 @@ const TABS: { phase: HikePhase; title: string; label: string; icon: IconName; em
 
 export default function MyHikesPage() {
   const [hikes, setHikes] = useState<LoadedHikes | null>(null);
-  const [members, setMembers] = useState<MembersByHike>({});
   const [activeTab, setActiveTab] = useState<HikePhase>("upcoming");
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -293,19 +297,6 @@ export default function MyHikesPage() {
         if (ongoing.length > 0) setActiveTab("ongoing");
         else if (upcoming.length > 0) setActiveTab("upcoming");
         else if (past.length > 0) setActiveTab("past");
-
-        // The cards are already shown; each party fills in when it arrives.
-        // A party that fails to load keeps only its size, without an error.
-        // A party of 1 is only the hiker, so there is nothing to ask for.
-        for (const hike of list) {
-          if (hike.partySize <= 1) continue;
-          getHikeParty(hike.id)
-            .then((party) => {
-              if (ignore) return;
-              setMembers((prev) => ({ ...prev, [hike.id]: party.members }));
-            })
-            .catch(() => {});
-        }
       })
       .catch((err) => {
         if (ignore) return;
@@ -321,10 +312,19 @@ export default function MyHikesPage() {
     };
   }, []);
 
+  // The cards are shown right away; each party fills in when it arrives
+  const allHikes = useMemo(
+    () => (hikes ? [...hikes.ongoing, ...hikes.upcoming, ...hikes.past] : []),
+    [hikes],
+  );
+  const members = useHikeParties(allHikes);
+
   const isEmpty =
     hikes !== null &&
     !hikes.error &&
     hikes.ongoing.length + hikes.upcoming.length + hikes.past.length === 0;
+
+  const hasHikes = hikes !== null && !hikes.error && !isEmpty;
 
   return (
     <AuthShell
@@ -333,11 +333,47 @@ export default function MyHikesPage() {
       title="My hikes"
       subtitle="The hikes you have registered with the hut."
     >
-      <div className="space-y-8">
-        <div className="flex justify-end">
+      <div className="space-y-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          {hasHikes && (
+            <div
+              role="tablist"
+              aria-label="Hike categories"
+              className="grid flex-1 grid-cols-3 gap-1.5 rounded-2xl border border-stone-200 bg-stone-100/80 p-1.5"
+            >
+              {TABS.map((tab) => {
+                const count = hikes[tab.phase].length;
+                const selected = activeTab === tab.phase;
+                return (
+                  <button
+                    key={tab.phase}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    onClick={() => setActiveTab(tab.phase)}
+                    className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold transition-all cursor-pointer focus:outline-hidden focus-visible:ring-2 focus-visible:ring-green-600/40 ${
+                      selected
+                        ? "bg-white text-green-700 shadow-xs border border-stone-200/80"
+                        : "text-stone-600 hover:text-stone-900 hover:bg-white/50"
+                    }`}
+                  >
+                    <Icon name={tab.icon} className="w-4 h-4 shrink-0" />
+                    <span>{tab.title}</span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-xs ${
+                        selected ? "bg-green-100 text-green-800" : "bg-stone-200/80 text-stone-600"
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
           <Link
             to="/hikes"
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-green-600 px-5 py-2.5 text-base font-semibold text-white shadow-md transition-all hover:bg-green-500 hover:shadow-lg active:bg-green-700"
+            className="inline-flex shrink-0 items-center justify-center gap-2 sm:ml-auto rounded-xl bg-green-600 px-5 py-2.5 text-base font-semibold text-white shadow-md transition-all hover:bg-green-500 hover:shadow-lg active:bg-green-700"
           >
             <Icon name="plus" className="w-5 h-5" />
             Register a hike
@@ -390,43 +426,8 @@ export default function MyHikesPage() {
           </div>
         )}
 
-        {hikes && !hikes.error && !isEmpty && (
-          <div className="space-y-5">
-            <div
-              role="tablist"
-              aria-label="Hike categories"
-              className="grid grid-cols-3 gap-1.5 rounded-2xl border border-stone-200 bg-stone-100/80 p-1.5"
-            >
-              {TABS.map((tab) => {
-                const count = hikes[tab.phase].length;
-                const selected = activeTab === tab.phase;
-                return (
-                  <button
-                    key={tab.phase}
-                    type="button"
-                    role="tab"
-                    aria-selected={selected}
-                    onClick={() => setActiveTab(tab.phase)}
-                    className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold transition-all cursor-pointer ${
-                      selected
-                        ? "bg-white text-green-700 shadow-xs border border-stone-200/80"
-                        : "text-stone-600 hover:text-stone-900 hover:bg-white/50"
-                    }`}
-                  >
-                    <Icon name={tab.icon} className="w-4 h-4 shrink-0" />
-                    <span>{tab.title}</span>
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-xs ${
-                        selected ? "bg-green-100 text-green-800" : "bg-stone-200/80 text-stone-600"
-                      }`}
-                    >
-                      {count}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
+        {hasHikes && (
+          <>
             {(() => {
               const currentTab = TABS.find((t) => t.phase === activeTab)!;
               const currentHikes = hikes[activeTab];
@@ -437,10 +438,7 @@ export default function MyHikesPage() {
                       {currentTab.emptyText}
                     </div>
                   ) : (
-                    <ul
-                      className="space-y-4 overflow-y-auto pr-1"
-                      style={{ maxHeight: `${LIST_MAX_HEIGHT}px` }}
-                    >
+                    <ul className="space-y-4">
                       {currentHikes.map((hike, index) => (
                         <HikeCard
                           key={hike.id}
@@ -455,7 +453,7 @@ export default function MyHikesPage() {
                 </section>
               );
             })()}
-          </div>
+          </>
         )}
       </div>
     </AuthShell>

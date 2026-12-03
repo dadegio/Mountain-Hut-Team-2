@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   MAX_PARTY_SIZE,
+  namedCompanionsLabel,
   partyHint,
+  partySizeLabel,
   toPartyRequest,
   validateParty,
   type PartyMemberDraft,
@@ -88,6 +90,20 @@ describe("MH-217 party helpers", () => {
         "1 of 2 companions named – details are optional",
       );
       expect(partyHint(2, [])).toBe("0 of 1 companion named – details are optional");
+    });
+  });
+
+  describe("saved party labels", () => {
+    it("shows the party size, or the given text for a hiker alone", () => {
+      expect(partySizeLabel(4, "Just you")).toBe("Party of 4");
+      expect(partySizeLabel(1, "Just you")).toBe("Just you");
+      expect(partySizeLabel(1, "Hiker alone")).toBe("Hiker alone");
+    });
+
+    it("counts the named companions", () => {
+      expect(namedCompanionsLabel(4, 2)).toBe("2 of 3 companions named");
+      expect(namedCompanionsLabel(2, 1)).toBe("1 of 1 companion named");
+      expect(namedCompanionsLabel(3, 0)).toBe("no companions named");
     });
   });
 });
