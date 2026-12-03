@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import CreateSlotForm from '../../../src/slots/components/CreateSlotForm'
 import { createSlot, getSlots } from '../../../src/slots/api/slots-api.ts'
-import type { Table, TimeSlot } from '../../../src/slots/types/slot.ts'
+import type { SlotTable, TimeSlot } from '../../../src/slots/types/slot.ts'
 import type { SlotMenu } from '../../../src/slots/api/slot-menus-api.ts'
 
 // Only the calls to the backend are replaced: the form logic is the real one
@@ -15,10 +15,11 @@ vi.mock('../../../src/slots/api/slots-api.ts', () => ({
 const FUTURE_DAY = '2099-01-15'
 const PAST_DAY = '2020-01-15'
 
-const tables: Table[] = [
-  { id: 1, code: 'T1', seats: 2 },
-  { id: 2, code: 'T2', seats: 4 },
-  { id: 3, code: 'T3', seats: 8 },
+// Also used as the tables of slots (MH-121): those come with their booked seats
+const tables: SlotTable[] = [
+  { id: 1, code: 'T1', seats: 2, booked: 0 },
+  { id: 2, code: 'T2', seats: 4, booked: 0 },
+  { id: 3, code: 'T3', seats: 8, booked: 0 },
 ]
 
 function createdSlot(overrides: Partial<TimeSlot> = {}): TimeSlot {

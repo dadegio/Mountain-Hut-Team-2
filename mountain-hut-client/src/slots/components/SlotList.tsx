@@ -1,5 +1,7 @@
 import Icon from "../../shared/components/Icon.tsx";
+import OccupancyBar from "../../shared/components/OccupancyBar.tsx";
 import type { TimeSlot } from "../types/slot.ts";
+import { slotOccupancy, tableBooked } from "../utils/occupancy.ts";
 
 interface SlotListProps {
   slots: TimeSlot[];
@@ -60,16 +62,23 @@ export default function SlotList({ slots }: SlotListProps) {
 
             {slot.tables.length > 0 && (
               <ul className="flex flex-wrap gap-2">
-                {slot.tables.map((table) => (
-                  <li
-                    key={table.id}
-                    className="text-sm px-2.5 py-1 rounded-md border border-stone-200 bg-stone-50 text-stone-700"
-                  >
-                    {table.code} · {table.seats}
-                  </li>
-                ))}
+                {slot.tables.map((table) => {
+                  const booked = tableBooked(table);
+                  return (
+                    <li
+                      key={table.id}
+                      aria-label={`${table.code}: ${booked} of ${table.seats} seats booked`}
+                      className="text-sm px-2.5 py-1 rounded-md border border-stone-200 bg-stone-50 text-stone-700"
+                    >
+                      {table.code} · {booked}/{table.seats}
+                    </li>
+                  );
+                })}
               </ul>
             )}
+
+            {/* Story MH-12: booked (red) and available (green) seats of the slot */}
+            <OccupancyBar {...slotOccupancy(slot)} showLabels size="sm" />
           </li>
         );
       })}

@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getMyHikes, registerHike } from "../../../src/hikes/api/hikes-api.ts";
+
+import {
+  getMyHikes,
+  registerHike,
+  getRegisteredHikes,
+  completeHike,
+} from "../../../src/hikes/api/hikes-api.ts";
 import { apiFetch } from "../../../src/shared/api/client.ts";
 
 vi.mock("../../../src/shared/api/client.ts", () => ({
@@ -48,9 +54,58 @@ describe("MH-140 hikes API client", () => {
     expect(apiFetch).toHaveBeenCalledWith("/hikes/mine");
   });
 
-  it("passes on the errors of the backend", async () => {
-    vi.mocked(apiFetch).mockRejectedValueOnce(new Error("Departure must be in the future"));
+  it("completes or cancels a hike without sending a JSON body", async () => {
+    const completed = {
+      ...hike,
+      completedAt: "2030-06-15T07:00:00.000Z",
+      outcome: "CANCELLED" as const,
+    };
+    vi.mocked(apiFetch).mockResolvedValueOnce(completed);
 
-    await expect(getMyHikes()).rejects.toThrow("Departure must be in the future");
+    expect(await completeHike(hike.id)).toEqual(completed);
+    expect(apiFetch).toHaveBeenCalledWith(`/hikes/${hike.id}/complete`, {
+      method: "PATCH",
+      headers: {},
+    });
+  });
+
+  it("passes on the errors of the backend", async () => {
+    vi.mocked(apiFetch).mockRejectedValueOnce(
+      new Error("Departure must be in the future"),
+    );
+
+    await expect(getMyHikes()).rejects.toThrow(
+      "Departure must be in the future",
+    );
+  });
+
+  it("encodes optional filters on the unified staff endpoint", async () => {
+    vi.mocked(apiFetch).mockResolvedValueOnce([]);
+    const departureAt = "2030-06-15T14:00:00+02:00";
+    const expectedReturnAt = "2030-06-15T08:00:00Z";
+    await getRegisteredHikes({
+      departureAt,
+      expectedReturnAt,
+      status: "active",
+    });
+    const url = new URL(
+      vi.mocked(apiFetch).mock.calls[0][0],
+      "http://localhost",
+    );
+    expect(url.pathname).toBe("/hikes");
+    expect(url.searchParams.get("departureAt")).toBe(departureAt);
+    expect(url.searchParams.get("expectedReturnAt")).toBe(expectedReturnAt);
+    expect(url.searchParams.get("status")).toBe("active");
+  });
+
+  it("reads all registered hikes for staff from /hikes", async () => {
+    const staffHike = {
+      ...hike,
+      hiker: { name: "Mario", surname: "Rossi", phoneNumber: null },
+    };
+    vi.mocked(apiFetch).mockResolvedValueOnce([staffHike]);
+
+    expect(await getRegisteredHikes()).toEqual([staffHike]);
+    expect(apiFetch).toHaveBeenCalledWith("/hikes");
   });
 });

@@ -1,17 +1,25 @@
-import { asc, eq, inArray } from "drizzle-orm";
-import { db } from "../db/database.ts";
 import {
+  and,
+  asc,
+  eq,
+  gte,
+  inArray,
+  lte,
+  ne,
+  sql,
+  type InferSelectModel,
+} from "drizzle-orm";
+
+import { db } from "#src/db/database";
+import {
+  reservationsTable,
   tableAvailabilityTable,
   tablesTable,
   timeSlotMenuTable,
   timeSlotTable,
-} from "../db/schema.ts";
-import {
-  isPastSlot,
-  slotsOverlap,
-  totalSeats,
-} from "./slot-rules.ts";
+} from "#src/db/schema";
 import { MenuRepository } from "#src/menus/menu-repository";
+import { isPastSlot, slotsOverlap, totalSeats } from "./slot-rules.ts";
 
 export interface CreateSlotInput {
   date: string;
@@ -21,10 +29,13 @@ export interface CreateSlotInput {
   menuIds: number[];
 }
 
+export type Table = InferSelectModel<typeof tablesTable>;
+
 interface SlotTable {
   id: number;
   code: string;
   seats: number;
+  booked: number;
 }
 
 export class SlotError extends Error {
@@ -51,38 +62,73 @@ function toSlotResponse(
   };
 }
 
-// Tables configured for each of the given slots
+// Tables configured for each of the given slots, including booked seats per table
 async function loadSlotTables(slotIds: number[]) {
   const bySlot = new Map<number, SlotTable[]>();
   if (slotIds.length === 0) return bySlot;
 
-  const rows = await db
-    .select({
-      slotId: tableAvailabilityTable.slotId,
-      id: tablesTable.id,
-      code: tablesTable.code,
-      seats: tablesTable.seats,
-    })
-    .from(tableAvailabilityTable)
-    .innerJoin(tablesTable, eq(tableAvailabilityTable.tableId, tablesTable.id))
-    .where(inArray(tableAvailabilityTable.slotId, slotIds))
-    .orderBy(asc(tablesTable.id));
+  const [rows, bookedByTable] = await Promise.all([
+    db
+      .select({
+        slotId: tableAvailabilityTable.slotId,
+        id: tablesTable.id,
+        code: tablesTable.code,
+        seats: tablesTable.seats,
+      })
+      .from(tableAvailabilityTable)
+      .innerJoin(
+        tablesTable,
+        eq(tableAvailabilityTable.tableId, tablesTable.id),
+      )
+      .where(inArray(tableAvailabilityTable.slotId, slotIds))
+      .orderBy(asc(tablesTable.id)),
+    loadSlotBookedSeats(slotIds),
+  ]);
 
   for (const { slotId, ...table } of rows) {
     const tables = bySlot.get(slotId) ?? [];
-    tables.push(table);
+    tables.push({
+      ...table,
+      booked: bookedByTable.get(`${slotId}:${table.id}`) ?? 0,
+    });
     bySlot.set(slotId, tables);
   }
 
   return bySlot;
 }
 
-export async function listSlots(date: string) {
+async function loadSlotBookedSeats(slotIds: number[]) {
+  const bySlotTable = new Map<string, number>();
+  if (slotIds.length === 0) return bySlotTable;
+
+  const rows = await db
+    .select({
+      slotId: reservationsTable.slotId,
+      tableId: reservationsTable.tableId,
+      booked: sql<number>`COALESCE(SUM(${reservationsTable.partySize}), 0)`,
+    })
+    .from(reservationsTable)
+    .where(
+      and(
+        inArray(reservationsTable.slotId, slotIds),
+        ne(reservationsTable.status, "CANCELED"),
+      ),
+    )
+    .groupBy(reservationsTable.slotId, reservationsTable.tableId);
+
+  for (const row of rows) {
+    bySlotTable.set(`${row.slotId}:${row.tableId}`, Number(row.booked));
+  }
+
+  return bySlotTable;
+}
+
+export async function listSlots(from: string, to: string) {
   const slots = await db
     .select()
     .from(timeSlotTable)
-    .where(eq(timeSlotTable.date, date))
-    .orderBy(asc(timeSlotTable.from));
+    .where(and(gte(timeSlotTable.date, from), lte(timeSlotTable.date, to)))
+    .orderBy(asc(timeSlotTable.date), asc(timeSlotTable.from));
 
   const tablesBySlot = await loadSlotTables(slots.map((slot) => slot.id));
 
@@ -135,7 +181,7 @@ export async function createSlot(input: CreateSlotInput, now = new Date()) {
         );
       }
 
-      let tables: SlotTable[] = [];
+      let tables: Table[] = [];
       if (tableIds.length > 0) {
         tables = await tx
           .select()
@@ -179,7 +225,10 @@ export async function createSlot(input: CreateSlotInput, now = new Date()) {
           );
       }
 
-      return toSlotResponse(slot, tables);
+      return toSlotResponse(
+        slot,
+        tables.map((table) => ({ ...table, booked: 0 })),
+      );
     },
     { behavior: "immediate" },
   );
