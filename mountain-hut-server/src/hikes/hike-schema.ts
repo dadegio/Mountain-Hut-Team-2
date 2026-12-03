@@ -1,6 +1,7 @@
 import z from "zod";
 
 import { phoneFormat } from "#src/shared/fields";
+import { hikePartySchema } from "./party-validation.ts";
 /**
  * API uses ISO 8601 instants (Z or explicit offset) to avoid ambiguous
  * Europe/Rome DST transitions. Values are normalized to UTC when persisted.
@@ -16,6 +17,7 @@ export const registerHikeSchema = z
       .max(30)
       .optional(),
     emergencyContactPhone: phoneFormat.optional(),
+    party: hikePartySchema.optional(),
   })
   .strict();
 

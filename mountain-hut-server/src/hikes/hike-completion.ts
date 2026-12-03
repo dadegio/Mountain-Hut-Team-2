@@ -19,7 +19,9 @@ export function hikeOutcome(
   return hike.completedAt < hike.departureAt ? "CANCELLED" : "COMPLETED";
 }
 
-export function withOutcome<T extends Pick<HikeRow, "departureAt" | "completedAt">>(hike: T) {
+export function withOutcome<
+  T extends Pick<HikeRow, "departureAt" | "completedAt">,
+>(hike: T) {
   return { ...hike, outcome: hikeOutcome(hike) };
 }
 
@@ -37,18 +39,22 @@ export async function completeHike(
 ): Promise<CompleteHikeResult> {
   // One conditional update: of two requests sent together (a double click)
   // only one can change the row, and the other one gets "already-completed"
-  const [updated] = await db.update(hikesTable)
+  const [updated] = await db
+    .update(hikesTable)
     .set({ completedAt: now.toISOString() })
-    .where(and(
-      eq(hikesTable.id, hikeId),
-      eq(hikesTable.userId, userId),
-      isNull(hikesTable.completedAt),
-    ))
+    .where(
+      and(
+        eq(hikesTable.id, hikeId),
+        eq(hikesTable.userId, userId),
+        isNull(hikesTable.completedAt),
+      ),
+    )
     .returning();
   if (updated) return { status: "completed", hike: withOutcome(updated) };
 
   // Nothing changed: find out why
-  const [hike] = await db.select({ userId: hikesTable.userId })
+  const [hike] = await db
+    .select({ userId: hikesTable.userId })
     .from(hikesTable)
     .where(eq(hikesTable.id, hikeId))
     .limit(1);
