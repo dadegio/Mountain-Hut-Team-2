@@ -136,6 +136,24 @@ async function pickHiker(page: Page, hiker: Hiker, search = hiker.surname) {
   await hikerResult(page, hiker).click();
 }
 
+// The instant of a day and time of the hut, also when the tests run in UTC
+function hutInstant(date: string, time: string): Date {
+  const asUtc = new Date(`${date}T${time}:00Z`);
+  const inHut = new Date(
+    asUtc.toLocaleString("en-US", { timeZone: HUT_TIME_ZONE }),
+  );
+  const inUtc = new Date(asUtc.toLocaleString("en-US", { timeZone: "UTC" }));
+  return new Date(asUtc.getTime() - (inHut.getTime() - inUtc.getTime()));
+}
+
+// Opens the page as if it were that day and time: only the browser clock
+// changes, the server keeps the real time
+async function openAt(page: Page, day: string, time: string) {
+  await page.clock.setFixedTime(hutInstant(day, time));
+  await page.reload();
+  await chooseDay(page, day);
+}
+
 test.describe("who can open the page", () => {
   test("a guest is sent to the login and comes back after logging in", async ({
     page,
@@ -174,13 +192,17 @@ test.describe("who can open the page", () => {
 
 test.describe("as an employee", () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/login')
-    await logIn(page, EMPLOYEE.email, EMPLOYEE.password)
+    await page.goto("/login");
+    await logIn(page, EMPLOYEE.email, EMPLOYEE.password);
     // MH-173: staff land on the dashboard, which also has a "New reservation" shortcut
-    await expect(page).toHaveURL(/\/employee$/)
-    await page.getByRole('link', { name: 'New reservation', exact: true }).click()
-    await expect(page.getByRole('heading', { name: 'New reservation' })).toBeVisible()
-  })
+    await expect(page).toHaveURL(/\/employee$/);
+    await page
+      .getByRole("link", { name: "New reservation", exact: true })
+      .click();
+    await expect(
+      page.getByRole("heading", { name: "New reservation" }),
+    ).toBeVisible();
+  });
 
   test("reserves for a hiker and sees the table to show them", async ({
     page,
@@ -343,60 +365,31 @@ test.describe("as an employee", () => {
     await expect(page.getByText("✓ Reservation confirmed")).toBeVisible();
   });
 
-  // MH-07: staff cannot book after the beginning of the slot
+  // MH-07: staff cannot book after the beginning of the slot.
+  // The API does not create slots that have already started (MH-182), so the
+  // slot is on a future day and only the clock of the browser is moved to it
   test("cannot choose a slot that has already started", async ({ page }) => {
-    const now = hutNow();
-    // The slot must start and end today
-    test.skip(
-      now.minutes < 1 || now.minutes > 23 * 60 + 57,
-      "Too close to midnight",
-    );
+    const day = freeDay();
+    const time = await createSlot(page, day, "12:00", "13:00");
 
-    // A slot running now. Other runs may have one already: the test then uses it
-    for (const [from, to] of [
-      [now.minutes - 1, now.minutes + 1],
-      [now.minutes, now.minutes + 1],
-    ]) {
-      const res = await postSlot(
-        page,
-        now.date,
-        toTime(from),
-        toTime(to),
-        "T3",
-      );
-      expect([201, 409]).toContain(res.status());
-      if (res.status() === 201) break;
-    }
-    const slots: { from: string; to: string }[] = await (
-      await page.request.get(`/api/v1/slots?from=${now.date}&to=${now.date}`)
-    ).json();
-    const nowTime = toTime(now.minutes);
-    const running = slots.find(
-      (slot) => slot.from <= nowTime && nowTime < slot.to,
-    );
-    test.skip(!running, "No slot could be created at this time");
-    const time = `${running!.from}–${running!.to}`;
-    // The page opens on today, and loaded its slots before this one existed
-    await page.reload();
-    await chooseDay(page, now.date);
+    // One minute before the start it can still be chosen
+    await openAt(page, day, "11:59");
+    await expect(slotTile(page, time)).toBeEnabled();
 
+    // From the start on it cannot
+    await openAt(page, day, "12:00");
     await expect(slotTile(page, time)).toBeDisabled();
     await expect(slotTile(page, time)).toContainText("Started");
   });
 
   test("cannot choose a slot that has ended", async ({ page }) => {
-    const now = hutNow();
-    test.skip(now.minutes < 2, "The slot of this test has not ended yet");
+    const day = freeDay();
+    const time = await createSlot(page, day, "12:00", "13:00");
 
-    // Another run may have created it already: it is the same slot
-    const res = await postSlot(page, now.date, "00:00", "00:01", "T3");
-    expect([201, 409]).toContain(res.status());
-    // The page opens on today, and loaded its slots before this one existed
-    await page.reload();
-    await chooseDay(page, now.date);
+    await openAt(page, day, "14:00");
 
-    await expect(slotTile(page, "00:00–00:01")).toBeDisabled();
-    await expect(slotTile(page, "00:00–00:01")).toContainText("Started");
+    await expect(slotTile(page, time)).toBeDisabled();
+    await expect(slotTile(page, time)).toContainText("Started");
   });
 
   test("shows the error of the backend when the hiker already has a booking", async ({

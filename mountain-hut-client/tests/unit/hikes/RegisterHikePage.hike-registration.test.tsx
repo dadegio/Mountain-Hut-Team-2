@@ -292,6 +292,10 @@ describe("RegisterHikePage (MH-140)", () => {
       [new ApiError(400, "Departure must be in the future"), "Departure must be in the future"],
       [new ApiError(403, "Insufficient permissions"), "Only hikers can register a hike."],
       [new ApiError(401, "Authentication required"), "Please log in to register a hike."],
+      [
+        new ApiError(409, "You already have a hike registered at this time"),
+        "You already have a hike registered that overlaps this date and time. Choose a different time.",
+      ],
       [new Error("network down"), "Something went wrong. Please try again."],
     ])("shows the error and keeps what was entered (%s)", async (error, message) => {
       vi.mocked(registerHike).mockRejectedValue(error);

@@ -21,6 +21,7 @@ vi.mock("../../../src/db/database.ts", async () => {
 });
 
 import { db as testDb } from "../../../src/db/database.ts";
+import { dishRoutes } from "../../../src/menus/dishes/dish-routes.ts";
 import { menuRoutes } from "../../../src/menus/menu-routes.ts";
 import { MenuRepository } from "../../../src/menus/menu-repository.ts";
 import { slotRoutes } from "../../../src/slots/slot-routes.ts";
@@ -92,6 +93,7 @@ beforeEach(async () => {
     request.user = { id: 1, type: "EMPLOYEE" } as FastifyRequest["user"];
   });
   await app.register(menuRoutes, { prefix: "/menus" });
+  await app.register(dishRoutes, { prefix: "/dishes" });
   await app.register(slotRoutes);
   await app.ready();
 });
@@ -246,5 +248,76 @@ describe("MH-182: menu and slot validation fixes", () => {
     });
     expect(second.statusCode).toBe(409);
     expect(second.json()).toEqual({ error: "Table code t7 already exists" });
+  });
+});
+
+describe("MH-172: menu and dish routes coverage", () => {
+  it("GET /dishes returns all dishes", async () => {
+    const res = await app.inject({ method: "GET", url: "/dishes" });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual([
+      { id: 1, name: "Polenta", description: null, course: "MAIN" },
+      { id: 2, name: "Strudel", description: null, course: "DESSERT" },
+    ]);
+  });
+
+  it("GET /menus returns empty array when none exist, then returns menus with dishes and supports type filter", async () => {
+    const empty = await app.inject({ method: "GET", url: "/menus" });
+    expect(empty.statusCode).toBe(200);
+    expect(empty.json()).toEqual([]);
+
+    await app.inject({
+      method: "POST",
+      url: "/menus",
+      payload: { name: "Regular", type: "TEMPLATE", dishes: [1, 2] },
+    });
+    await app.inject({
+      method: "POST",
+      url: "/menus",
+      payload: { name: "Custom", type: "MODIFIED", dishes: [1] },
+    });
+
+    const all = await app.inject({ method: "GET", url: "/menus" });
+    expect(all.statusCode).toBe(200);
+    expect(all.json()).toHaveLength(2);
+    expect(all.json()[0].dishes).toHaveLength(2);
+
+    const templates = await app.inject({
+      method: "GET",
+      url: "/menus?type=TEMPLATE",
+    });
+    expect(templates.statusCode).toBe(200);
+    expect(templates.json()).toHaveLength(1);
+    expect(templates.json()[0].name).toBe("Regular");
+  });
+
+  it("DELETE /menus/:id soft-deletes an existing menu (204) and returns 404 when missing", async () => {
+    const created = await app.inject({
+      method: "POST",
+      url: "/menus",
+      payload: { name: "To Cancel", type: "TEMPLATE", dishes: [1] },
+    });
+    const { id } = created.json() as { id: number };
+
+    const del = await app.inject({ method: "DELETE", url: `/menus/${id}` });
+    expect(del.statusCode).toBe(204);
+
+    const canceled = await app.inject({
+      method: "GET",
+      url: "/menus?type=CANCELED",
+    });
+    expect(canceled.json()).toHaveLength(1);
+    expect(canceled.json()[0].id).toBe(id);
+
+    const missing = await app.inject({
+      method: "DELETE",
+      url: "/menus/99999",
+    });
+    expect(missing.statusCode).toBe(404);
+    expect(missing.json()).toEqual({ error: "Menu not found" });
+  });
+
+  it("MenuRepository.verifyIds returns empty array for empty input", async () => {
+    expect(await MenuRepository.verifyIds([])).toEqual([]);
   });
 });
