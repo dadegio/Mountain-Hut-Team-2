@@ -883,7 +883,7 @@ paths:
                   $ref: "#/components/schemas/MealSlot"
         "400":
           $ref: "#/components/responses/InvalidRequest"
-   
+
 components:
   securitySchemes:
     sessionCookie:

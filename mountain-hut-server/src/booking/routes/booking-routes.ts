@@ -7,7 +7,10 @@ import {
   type EmailSender,
 } from "../../notifications/sender.ts";
 import { listBookingsForUser } from "../services/list-bookings.ts";
-import { sendBookingConfirmation } from "../services/booking-notification.ts";
+import {
+  formatBookingRequirements,
+  sendBookingConfirmation,
+} from "../services/booking-notification.ts";
 import { requireHiker } from "#src/shared/hooks/require-role";
 
 export interface BookingRoutesOptions {
@@ -127,15 +130,10 @@ hiker can have one active booking per slot.`,
           const hikerName =
             `${request.user!.name} ${request.user!.surname}`.trim();
 
-          let emailRequirements: string | undefined = undefined;
-          const allergenNames = booking.allergens.map((a) => a.name);
-          if (allergenNames.length > 0 && booking.description) {
-            emailRequirements = `Allergens: ${allergenNames.join(", ")}. Details: ${booking.description}`;
-          } else if (allergenNames.length > 0) {
-            emailRequirements = `Allergens: ${allergenNames.join(", ")}`;
-          } else if (booking.description) {
-            emailRequirements = booking.description;
-          }
+          const emailRequirements = formatBookingRequirements(
+            booking.description,
+            booking.allergens.map((allergen) => allergen.name),
+          );
 
           // This is a bit hacky, but:
           // 1. The `requireHiker` prehandler ensures that the user is a registered hiker

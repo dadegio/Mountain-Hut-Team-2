@@ -135,5 +135,3 @@ export function validateHikeForm(
   }
   return null;
 }
-
-
