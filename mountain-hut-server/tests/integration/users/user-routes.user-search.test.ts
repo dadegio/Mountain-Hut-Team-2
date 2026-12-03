@@ -59,7 +59,7 @@ const emails: Record<number, string> = {
   2: "giulia.bianchi@example.test",
   3: "mario.verdi@example.test",
   4: "staff.employee@example.test",
-  5: "admin.manager@example.test",
+  5: "admin.warden@example.test",
 };
 
 async function sessionCookie(userId: number): Promise<string> {
@@ -132,9 +132,9 @@ async function resetFixture() {
       email: emails[5],
       passwordHash,
       name: "Anna",
-      surname: "Manager",
+      surname: "Warden",
       phoneNumber: "+39333000222",
-      type: "MANAGER",
+      type: "WARDEN",
     },
   ]);
 
@@ -182,8 +182,8 @@ describe("MH-75: GET /api/v1/users — Registered Users API Integration", () => 
       expect(res.json()).toHaveLength(2);
     });
 
-    it("200: allows access by a MANAGER", async () => {
-      const res = await searchUsers("?name=Mario", 5); // Anna (MANAGER)
+    it("200: allows access by a WARDEN", async () => {
+      const res = await searchUsers("?name=Mario", 5); // Anna (WARDEN)
       expect(res.statusCode).toBe(200);
       expect(res.json()).toHaveLength(2);
     });

@@ -66,6 +66,15 @@ export class UserRepository {
     return user ?? null;
   }
 
+  static async getWardenEmailAddresses(): Promise<string[]> {
+    const wardens = await db
+      .select({ email: usersTable.email })
+      .from(usersTable)
+      .where(eq(usersTable.type, "WARDEN"));
+
+    return wardens.flatMap(({ email }) => (email ? [email] : []));
+  }
+
   static async saveUser(data: UserData): Promise<User> {
     const [newUser] = await db.insert(usersTable).values(data).returning();
     return newUser;

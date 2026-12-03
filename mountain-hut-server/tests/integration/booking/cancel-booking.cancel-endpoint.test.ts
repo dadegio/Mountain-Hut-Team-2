@@ -87,11 +87,11 @@ async function resetFixture() {
     },
     {
       id: 4,
-      email: "manager@example.test",
+      email: "warden@example.test",
       passwordHash,
       name: "Diane",
-      surname: "Manager",
-      type: "MANAGER",
+      surname: "Warden",
+      type: "WARDEN",
     },
   ]);
   await testDb.insert(tablesTable).values([
@@ -117,7 +117,7 @@ const emails: Record<number, string> = {
   1: "hiker1@example.test",
   2: "hiker2@example.test",
   3: "staff@example.test",
-  4: "manager@example.test",
+  4: "warden@example.test",
 };
 
 async function loginAs(userId: number): Promise<string> {
@@ -162,16 +162,16 @@ describe("MH-106: DELETE /api/v1/bookings/:bookingId — Cancel a booking API", 
       expect(res.json().error).toMatch(/authentication required/i);
     });
 
-    it("403: rejects employee and manager users", async () => {
+    it("403: rejects employee and warden users", async () => {
       const employeeCookie = await loginAs(3);
       const resEmployee = await deleteBooking(1, employeeCookie);
       expect(resEmployee.statusCode).toBe(403);
       expect(resEmployee.json().error).toMatch("Insufficient permissions");
 
-      const managerCookie = await loginAs(4);
-      const resManager = await deleteBooking(1, managerCookie);
-      expect(resManager.statusCode).toBe(403);
-      expect(resManager.json().error).toMatch("Insufficient permissions");
+      const wardenCookie = await loginAs(4);
+      const resWarden = await deleteBooking(1, wardenCookie);
+      expect(resWarden.statusCode).toBe(403);
+      expect(resWarden.json().error).toMatch("Insufficient permissions");
     });
   });
 

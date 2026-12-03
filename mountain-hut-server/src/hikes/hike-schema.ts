@@ -21,7 +21,6 @@ export const registerHikeSchema = z
 
 export type RegisterHikeInput = z.infer<typeof registerHikeSchema>;
 
-// MH-22: path parameter of PATCH /hikes/:id/complete
 export const hikeParamsSchema = z.object({
   id: z.coerce.number().int().positive(),
 });

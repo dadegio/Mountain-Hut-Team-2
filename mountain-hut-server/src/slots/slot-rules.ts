@@ -13,6 +13,12 @@ const hutDateFormatter = new Intl.DateTimeFormat("en-GB", {
   month: "2-digit",
   day: "2-digit",
 });
+const hutTimeFormatter = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Europe/Rome",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
 
 // Date in the hut's timezone as "YYYY-MM-DD"
 export function todayString(now: Date = new Date()): string {
@@ -25,11 +31,15 @@ export function todayString(now: Date = new Date()): string {
   return `${parts.year}-${parts.month}-${parts.day}`;
 }
 
-// Local time of the server as "HH:MM"
+// Time in the hut's timezone as "HH:MM"
 export function currentTimeString(now: Date = new Date()): string {
-  const hours = String(now.getHours()).padStart(2, "0");
-  const minutes = String(now.getMinutes()).padStart(2, "0");
-  return `${hours}:${minutes}`;
+  const parts = Object.fromEntries(
+    hutTimeFormatter
+      .formatToParts(now)
+      .filter((part) => part.type !== "literal")
+      .map((part) => [part.type, part.value]),
+  );
+  return `${parts.hour}:${parts.minute}`;
 }
 
 export function isPastDate(date: string, today: string): boolean {

@@ -7,7 +7,7 @@ import LogoutConfirmDialog from "./LogoutConfirmDialog.tsx";
 
 type Role = string | null; // null = guest
 
-const STAFF = ["EMPLOYEE", "MANAGER"];
+const STAFF = ["EMPLOYEE", "WARDEN"];
 const MAIL_SERVICE_URL =
   import.meta.env.VITE_MAIL_SERVICE_URL ||
   "https://accounts.google.com/AccountChooser?Email=mountain.hut.team2%40gmail.com&continue=https%3A%2F%2Fmail.google.com%2Fmail%2F";

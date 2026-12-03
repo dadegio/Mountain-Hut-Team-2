@@ -69,7 +69,7 @@ const HOW_IT_WORKS: { icon: IconName; title: string; text: string }[] = [
 export default function HomePage() {
   const { user, refreshUser, logout } = useAuth();
   const navigate = useNavigate();
-  const isStaff = user?.type === "EMPLOYEE" || user?.type === "MANAGER";
+  const isStaff = user?.type === "EMPLOYEE" || user?.type === "WARDEN";
   const [currentSlide, setCurrentSlide] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [resending, setResending] = useState(false);

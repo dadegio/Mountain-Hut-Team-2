@@ -6,7 +6,7 @@ import { EmployeeSlotsPage } from "./slots/index.ts";
 import { ManageMenusPage } from "./menus/index.ts";
 import { RegisterHikePage, MyHikesPage } from "./hikes/index.ts";
 import { MealsPage } from "./meals/index.ts";
-const STAFF = ["EMPLOYEE", "MANAGER"];
+const STAFF = ["EMPLOYEE", "WARDEN"];
 
 function App() {
   return (
@@ -32,7 +32,7 @@ function App() {
               <Route path="my-hikes" element={<MyHikesPage />} />
             </Route>
 
-            {/* employees and managers only */}
+            {/* employees and wardens only */}
             <Route element={<RequireRole allow={STAFF} />}>
               <Route path="employee/slots" element={<EmployeeSlotsPage />} />
               <Route path="employee/menus" element={<ManageMenusPage />} />

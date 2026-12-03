@@ -30,7 +30,7 @@ export const userRoutes: FastifyPluginAsync = async (server) => {
         tags: ["Users"],
         summary: "Search users",
         description:
-          "Roles: `EMPLOYEE`, `MANAGER`. Searches users by name/surname, email, or phone number.",
+          "Roles: `EMPLOYEE`, `WARDEN`. Searches users by name/surname, email, or phone number.",
         querystring: getUserQuerySchema,
         response: {
           [StatusCodes.OK]: z.array(userResponseSchema),
@@ -74,7 +74,7 @@ export const userRoutes: FastifyPluginAsync = async (server) => {
         tags: ["Users"],
         summary: "Create a new user account",
         description:
-          "Roles: `EMPLOYEE`, `MANAGER`. Creates a new user account.",
+          "Roles: `EMPLOYEE`, `WARDEN`. Creates a new user account.",
         body: userCreationSchema,
         response: {
           [StatusCodes.CREATED]: userResponseSchema,
@@ -89,11 +89,11 @@ export const userRoutes: FastifyPluginAsync = async (server) => {
       if (
         request.user &&
         request.user.type === "EMPLOYEE" &&
-        body.type === "MANAGER"
+        body.type === "WARDEN"
       ) {
         return reply
           .code(StatusCodes.FORBIDDEN)
-          .send({ error: "Employees cannot create new MANAGER accounts." });
+          .send({ error: "Employees cannot create new WARDEN accounts." });
       }
 
       if (body.type === "THROWAWAY") {

@@ -90,7 +90,7 @@ export const slotRoutes: FastifyPluginAsync = async (server) => {
       schema: {
         tags: ["Tables"],
         summary: "Create a table",
-        description: "Roles: `EMPLOYEE`, `MANAGER`.",
+        description: "Roles: `EMPLOYEE`, `WARDEN`.",
         // body: createTableSchema,
         // response: {
         //   [StatusCodes.CREATED]: tableSchema,
@@ -147,7 +147,7 @@ export const slotRoutes: FastifyPluginAsync = async (server) => {
       schema: {
         tags: ["Slots"],
         summary: "Repeat a week's slots and table allocations",
-        description: `Roles: \`EMPLOYEE\`, \`MANAGER\`.
+        description: `Roles: \`EMPLOYEE\`, \`WARDEN\`.
 
 Copies slot times and existing table associations from a Monday-Sunday source week into one or more consecutive destination weeks.
 
@@ -221,7 +221,7 @@ Copies slot times and existing table associations from a Monday-Sunday source we
       schema: {
         tags: ["Slots"],
         summary: "Create a slot",
-        description: "Roles: `EMPLOYEE`, `MANAGER`.",
+        description: "Roles: `EMPLOYEE`, `WARDEN`.",
         operationId: "createSlot",
         // body: createSlotSchema,
         // response: {
