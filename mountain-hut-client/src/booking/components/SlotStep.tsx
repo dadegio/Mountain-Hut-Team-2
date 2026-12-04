@@ -1,0 +1,154 @@
+import DayBar from "../../shared/components/DayBar.tsx";
+import Step from "../../shared/components/Step.tsx";
+import Icon from "../../shared/components/Icon.tsx";
+import { inputBase } from "../../shared/styles.ts";
+import { slotHasStarted } from "../../shared/utils/date.ts";
+import type { LoadedAvailability } from "../hooks/useAvailability.ts";
+import type { SlotAvailability } from "../types/availability.ts";
+
+// Same limit as the backend
+export const MAX_PARTY_SIZE = 1000;
+
+// Decorative only: afternoon slots and later get a moon, earlier ones a sun
+const isEvening = (from: string) => Number(from.slice(0, 2)) >= 16;
+
+const seats = (n: number) => `${n} ${n === 1 ? "seat" : "seats"}`;
+export const people = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
+
+interface SlotStepProps {
+  date: string;
+  partySize: string;
+  party: number;
+  validParty: boolean;
+  current: LoadedAvailability | null;
+  selectedSlotId: number | null;
+  onDateChange: (value: string) => void;
+  onPartySizeChange: (value: string) => void;
+  onSelectSlot: (slotId: number) => void;
+}
+
+export default function SlotStep({
+  date,
+  partySize,
+  party,
+  validParty,
+  current,
+  selectedSlotId,
+  onDateChange,
+  onPartySizeChange,
+  onSelectSlot,
+}: SlotStepProps) {
+  const slots = current?.slots ?? [];
+  const started = (slot: SlotAvailability) => slotHasStarted(date, slot.from);
+  // Unlike hikers, staff have no 2-hour limit: they can book until the slot starts
+  const bookable = (slot: SlotAvailability) => slot.available && !started(slot);
+
+  return (
+    <Step number={1} title="When and how many">
+      <DayBar date={date} onChange={onDateChange} />
+
+      <label className="flex flex-col text-sm font-medium text-stone-700 w-36">
+        <span className="flex items-center gap-1.5">
+          <Icon name="users" className="w-4 h-4 text-green-700" />
+          People
+        </span>
+        <input
+          type="number"
+          min={1}
+          max={MAX_PARTY_SIZE}
+          step={1}
+          value={partySize}
+          onChange={(e) => onPartySizeChange(e.target.value)}
+          className={`mt-1 w-full ${inputBase}`}
+        />
+      </label>
+
+      {!validParty && (
+        <p className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-800">
+          <Icon name="warning" className="w-5 h-5" />
+          Enter a number of people from 1 to {MAX_PARTY_SIZE}
+        </p>
+      )}
+
+      {validParty && !current && (
+        <div className="flex items-center gap-3 py-2 text-stone-500">
+          <span
+            className="w-5 h-5 rounded-full border-2 border-green-600 border-t-transparent animate-spin"
+            aria-hidden="true"
+          />
+          <p>Loading…</p>
+        </div>
+      )}
+
+      {current?.error && (
+        <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
+          <Icon name="warning" className="w-5 h-5" />
+          <p>Error: {current.error}</p>
+        </div>
+      )}
+
+      {current && !current.error && slots.length === 0 && (
+        <div className="flex flex-col items-center gap-2 rounded-xl border-2 border-dashed border-stone-300 bg-stone-50/60 p-8 text-center text-stone-500">
+          <Icon name="calendar" className="w-8 h-8 text-stone-400" />
+          <p>No slots on this day</p>
+        </div>
+      )}
+
+      {slots.length > 0 && (
+        <div
+          role="group"
+          aria-label="Time slot"
+          className="grid grid-cols-2 sm:grid-cols-3 gap-3"
+        >
+          {slots.map((slot) => {
+            const selected = slot.slotId === selectedSlotId;
+            const evening = isEvening(slot.from);
+            return (
+              <button
+                key={slot.slotId}
+                type="button"
+                aria-pressed={selected}
+                disabled={!bookable(slot)}
+                onClick={() => onSelectSlot(slot.slotId)}
+                className={`flex items-center gap-3 rounded-xl border-2 p-4 text-left transition-all cursor-pointer disabled:cursor-not-allowed disabled:bg-stone-100 disabled:border-stone-200 disabled:text-stone-400 ${
+                  selected
+                    ? "border-green-600 bg-green-50 shadow-sm"
+                    : "border-stone-200 bg-white hover:border-green-500 hover:shadow-md enabled:hover:-translate-y-0.5"
+                }`}
+              >
+                <span
+                  className={`flex items-center justify-center w-10 h-10 shrink-0 rounded-lg ${
+                    !bookable(slot)
+                      ? "bg-stone-200 text-stone-400"
+                      : evening
+                        ? "bg-indigo-50 text-indigo-600"
+                        : "bg-amber-50 text-amber-600"
+                  }`}
+                >
+                  <Icon name={evening ? "moon" : "sun"} className="w-5 h-5" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-lg font-semibold">
+                    {slot.from}–{slot.to}
+                  </span>
+                  <span className="block text-sm">
+                    {started(slot)
+                      ? "Started"
+                      : `${seats(slot.availableSeats)} free`}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {slots.length > 0 && !slots.some(bookable) && (
+        <p className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-800">
+          <Icon name="warning" className="w-5 h-5" />
+          No room for {people(party)} on this day: try another day
+        </p>
+      )}
+    </Step>
+  );
+}
