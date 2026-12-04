@@ -216,20 +216,14 @@ export default function RegisterPage() {
             type="password"
             autoComplete="new-password"
           />
-          <div className="sm:col-span-2 space-y-1.5">
-            <label
-              htmlFor="notes"
-              className="block text-sm font-medium text-stone-700"
-            >
-              Notes
-            </label>
-            <textarea
+          <div className="sm:col-span-2">
+            <AuthField
               id="notes"
               name="notes"
-              rows={3}
-              placeholder='e.g. "registered mountain guide"'
+              label="Notes"
+              icon="pencil"
+              placeholder='E.g. "registered mountain guide"'
               defaultValue={state.values.notes}
-              className="w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-green-600 focus:outline-none focus:ring-2 focus:ring-green-600/20"
             />
           </div>
         </div>
