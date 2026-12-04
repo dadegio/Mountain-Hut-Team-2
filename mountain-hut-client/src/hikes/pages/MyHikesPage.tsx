@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import AuthShell from "../../shared/components/AuthShell.tsx";
+import ConfirmDialog from "../../shared/components/ConfirmDialog.tsx";
 import Icon, { type IconName } from "../../shared/components/Icon.tsx";
 import { completeHike, getMyHikes } from "../api/hikes-api.ts";
 import { useHikeParties } from "../hooks/useHikeParties.ts";
@@ -83,11 +84,13 @@ function HikeCard({
   index,
   members,
   onComplete,
+  onCancelRequest,
 }: {
   hike: ListedHike;
   index: number;
   members?: PartyMember[];
   onComplete?: (updatedHike: Hike) => void;
+  onCancelRequest: (hike: ListedHike, confirm: () => void) => void;
 }) {
   const durationMs = Date.parse(hike.expectedReturnAt) - Date.parse(hike.departureAt);
   const [submitting, setSubmitting] = useState(false);
@@ -216,7 +219,11 @@ function HikeCard({
                     ? "bg-red-600 hover:bg-red-500 active:bg-red-700"
                     : "bg-violet-600 hover:bg-violet-500 active:bg-violet-700"
                 }`}
-                onClick={handleCompleteClick}
+                onClick={() =>
+                  hike.phase === "upcoming"
+                    ? onCancelRequest(hike, () => void handleCompleteClick())
+                    : void handleCompleteClick()
+                }
               >
                 {hike.phase === "upcoming" ? (
                   <Icon name="close" className="w-4 h-4" />
@@ -250,6 +257,10 @@ export default function MyHikesPage() {
   const [hikes, setHikes] = useState<LoadedHikes | null>(null);
   const [activeTab, setActiveTab] = useState<HikePhase>("upcoming");
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [confirmingCancel, setConfirmingCancel] = useState<{
+    hike: ListedHike;
+    confirm: () => void;
+  } | null>(null);
 
   function handleHikeCompleted(updatedHike: Hike) {
     setHikes((prev) => {
@@ -446,6 +457,9 @@ export default function MyHikesPage() {
                           index={index}
                           members={members[hike.id]}
                           onComplete={handleHikeCompleted}
+                          onCancelRequest={(selectedHike, confirm) =>
+                            setConfirmingCancel({ hike: selectedHike, confirm })
+                          }
                         />
                       ))}
                     </ul>
@@ -456,6 +470,27 @@ export default function MyHikesPage() {
           </>
         )}
       </div>
+      <ConfirmDialog
+        open={confirmingCancel !== null}
+        icon="trash"
+        title="Cancel this hike?"
+        message={
+          confirmingCancel && (
+            <>
+              Are you sure you want to cancel the hike to{" "}
+              <strong>{confirmingCancel.hike.destination}</strong>? This cannot be undone.
+            </>
+          )
+        }
+        confirmLabel="Yes, cancel hike"
+        cancelLabel="Keep hike"
+        onConfirm={() => {
+          const confirm = confirmingCancel?.confirm;
+          setConfirmingCancel(null);
+          confirm?.();
+        }}
+        onCancel={() => setConfirmingCancel(null)}
+      />
     </AuthShell>
   );
 }
