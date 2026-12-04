@@ -286,11 +286,14 @@ describe("MyHikesPage (MH-140)", () => {
 
     const upcomingPanel = await screen.findByRole("tabpanel", { name: "Upcoming hikes" });
     fireEvent.click(within(upcomingPanel).getByRole("button", { name: "Cancel hike" }));
-    // The cancellation only happens after confirming in the dialog
-    const dialog = screen.getByRole("alertdialog", { name: "Cancel this hike?" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Yes, cancel hike" }));
+    fireEvent.click(
+      within(screen.getByRole("alertdialog", { name: "Cancel this hike?" })).getByRole("button", {
+        name: "Yes, cancel hike",
+      }),
+    );
 
-    expect(await within(upcomingPanel).findByRole("alert")).toHaveTextContent("Could not cancel hike");
+    const alert = await within(upcomingPanel).findByRole("alert");
+    expect(alert).toHaveTextContent("Could not cancel hike");
   });
 
   it("shows a fallback error when confirming safe arrival fails unexpectedly", async () => {
