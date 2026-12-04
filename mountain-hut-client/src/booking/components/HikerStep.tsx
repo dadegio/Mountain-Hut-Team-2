@@ -3,42 +3,13 @@ import HikerSearch from "./HikerSearch.tsx";
 import Step from "../../shared/components/Step.tsx";
 import Icon, { type IconName } from "../../shared/components/Icon.tsx";
 import { inputBase } from "../../shared/styles.ts";
-import type { HikerMatch } from "../types/hiker.ts";
-
-export type HikerMode = "existing" | "account" | "temporary";
-
-// MH-07 clarifications: a "New account" needs the full details, while
-// "Just a name" needs only the name (the phone is optional)
-export interface AccountDetails {
-  name: string;
-  surname: string;
-  email: string;
-  phoneNumber: string;
-  emergencyContact: string;
-  notes: string;
-}
-
-export interface QuickDetails {
-  name: string;
-  phoneNumber: string;
-}
-
-export const NO_ACCOUNT: AccountDetails = {
-  name: "",
-  surname: "",
-  email: "",
-  phoneNumber: "",
-  emergencyContact: "",
-  notes: "",
-};
-
-export const NO_QUICK: QuickDetails = { name: "", phoneNumber: "" };
-
-const HIKER_MODES: { value: HikerMode; label: string; icon: IconName }[] = [
-  { value: "existing", label: "Existing hiker", icon: "search" },
-  { value: "account", label: "New account", icon: "plus" },
-  { value: "temporary", label: "Just a name", icon: "pencil" },
-];
+import {
+  HIKER_MODES,
+  type AccountDetails,
+  type HikerMatch,
+  type HikerMode,
+  type QuickDetails,
+} from "../types/hiker.ts";
 
 const contact = (hiker: HikerMatch) =>
   [hiker.email, hiker.phoneNumber].filter(Boolean).join(" · ");
