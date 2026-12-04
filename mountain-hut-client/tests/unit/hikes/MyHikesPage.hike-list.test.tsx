@@ -226,6 +226,11 @@ describe("MyHikesPage (MH-140)", () => {
     expect(cancelButton.querySelector("svg path")).toHaveAttribute("d", "M6 18L18 6M6 6l12 12");
     fireEvent.click(cancelButton);
 
+    const dialog = screen.getByRole("alertdialog", { name: "Cancel this hike?" });
+    expect(dialog).toHaveTextContent("Monte Rosa");
+    expect(completeHike).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Yes, cancel hike" }));
+
     await waitFor(() => {
       expect(completeHike).toHaveBeenCalledWith(12);
     });
@@ -240,6 +245,20 @@ describe("MyHikesPage (MH-140)", () => {
     expect(within(pastPanel).getByText("Monte Rosa")).toBeInTheDocument();
     expect(within(pastPanel).getByText(/^Cancelled ·/)).toBeInTheDocument();
     expect(within(pastPanel).queryByRole("button", { name: "Cancel hike" })).not.toBeInTheDocument();
+  });
+
+  it("does not cancel an upcoming hike when the confirmation is dismissed", async () => {
+    vi.mocked(getMyHikes).mockResolvedValue([hike(16, 2 * DAY, 5 * HOUR)]);
+
+    renderPage();
+
+    const upcomingPanel = await screen.findByRole("tabpanel", { name: "Upcoming hikes" });
+    fireEvent.click(within(upcomingPanel).getByRole("button", { name: "Cancel hike" }));
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Keep hike" }));
+
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(completeHike).not.toHaveBeenCalled();
+    expect(within(upcomingPanel).getByRole("button", { name: "Cancel hike" })).toBeInTheDocument();
   });
 
   it("shows an inline error when confirming safe arrival fails (MH-22)", async () => {

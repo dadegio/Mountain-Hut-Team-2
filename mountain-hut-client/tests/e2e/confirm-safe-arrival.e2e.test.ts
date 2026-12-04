@@ -248,6 +248,9 @@ test.describe('confirm safe arrival (MH-22)', () => {
 
     const upcomingPanel = page.getByRole('tabpanel', { name: 'Upcoming hikes' })
     await upcomingPanel.getByRole('button', { name: 'Cancel hike' }).click()
+    const dialog = page.getByRole('alertdialog', { name: 'Cancel this hike?' })
+    await expect(dialog).toContainText(destination)
+    await dialog.getByRole('button', { name: 'Yes, cancel hike' }).click()
     await expect(page.getByRole('status')).toContainText(`Hike cancelled for "${destination}".`)
     await expect(upcomingPanel.getByText(destination)).toHaveCount(0)
 
