@@ -1,6 +1,12 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "../../db/database.ts";
-import { reservationsTable, usersTable } from "../../db/schema.ts";
+import {
+  allergensTable,
+  reservationAllergensTable,
+  reservationsTable,
+  timeSlotTable,
+  usersTable,
+} from "../../db/schema.ts";
 import { BookingError } from "./booking.ts";
 
 export interface CancelBookingInput {
@@ -27,6 +33,11 @@ export interface CancelBookingResult {
 export async function cancelBooking(
   input: CancelBookingInput,
 ): Promise<CancelBookingResult> {
+  const { cancellation } = await cancelBookingWithDetails(input);
+  return cancellation;
+}
+
+export async function cancelBookingWithDetails(input: CancelBookingInput) {
   const { bookingId, userId } = input;
 
   return db.transaction(async (tx) => {
@@ -55,6 +66,41 @@ export async function cancelBooking(
       throw new BookingError(409, "Only placed bookings may be canceled");
     }
 
+    const bookingRows = await tx
+      .select()
+      .from(reservationsTable)
+      .where(
+        and(
+          eq(reservationsTable.userId, userId),
+          eq(reservationsTable.slotId, selected.slotId),
+          eq(reservationsTable.createdAt, selected.createdAt),
+          eq(reservationsTable.status, "PLACED"),
+        ),
+      );
+    const [slot] = await tx
+      .select({
+        date: timeSlotTable.date,
+        from: timeSlotTable.from,
+        to: timeSlotTable.to,
+      })
+      .from(timeSlotTable)
+      .where(eq(timeSlotTable.id, selected.slotId))
+      .limit(1);
+    if (!slot) throw new BookingError(404, "Time slot not found");
+
+    const allergenRows = await tx
+      .select({ name: allergensTable.name })
+      .from(reservationAllergensTable)
+      .innerJoin(
+        allergensTable,
+        eq(reservationAllergensTable.allergenId, allergensTable.id),
+      )
+      .where(inArray(
+        reservationAllergensTable.reservationId,
+        bookingRows.map((row) => row.id),
+      ));
+    const allergens = [...new Set(allergenRows.map((row) => row.name))];
+
     // A booking may span multiple rows across tables.
     // In list-bookings and change-booking, rows belonging to the same logical booking
     // share userId, slotId, createdAt, and status "PLACED".
@@ -71,8 +117,14 @@ export async function cancelBooking(
       );
 
     return {
-      id: bookingId,
-      status: "CANCELED",
+      cancellation: {
+        id: bookingId,
+        status: "CANCELED" as const,
+      },
+      slot,
+      partySize: bookingRows.reduce((sum, row) => sum + row.partySize, 0),
+      description: selected.description,
+      allergens,
     };
   });
 }

@@ -1,9 +1,19 @@
 import type { FastifyInstance } from "fastify";
 import { BookingError } from "../services/booking.ts";
-import { cancelBooking } from "../services/cancel-booking.ts";
+import { cancelBookingWithDetails } from "../services/cancel-booking.ts";
+import { hutSlotStartMs } from "../rules/booking-rules.ts";
+import {
+  formatBookingRequirements,
+  sendBookingCancellation,
+} from "../services/booking-notification.ts";
+import { SmtpEmailSender, type EmailSender } from "../../notifications/sender.ts";
 import { requireHiker } from "#src/shared/hooks/require-role";
 
-export async function cancelBookingRoutes(app: FastifyInstance) {
+export async function cancelBookingRoutes(
+  app: FastifyInstance,
+  options: { emailSender?: EmailSender } = {},
+) {
+  const mailSender = options.emailSender ?? new SmtpEmailSender();
   app.delete(
     "/bookings/:bookingId",
     {
@@ -42,10 +52,29 @@ reservations for this booking are set to \`CANCELED\`, releasing the seats.`,
       }
 
       try {
-        const result = await cancelBooking({
+        const {
+          cancellation: result,
+          slot,
+          partySize,
+          description,
+          allergens,
+        } = await cancelBookingWithDetails({
           bookingId,
           userId: request.user!.id,
         });
+
+        if (request.user!.email) {
+          void sendBookingCancellation(mailSender, request.user!.email, {
+            reference: `MH-${result.id}`,
+            hikerName: `${request.user!.name} ${request.user!.surname ?? ""}`.trim(),
+            slotStart: new Date(hutSlotStartMs(slot.date, slot.from)),
+            slotEnd: new Date(hutSlotStartMs(slot.date, slot.to)),
+            partySize,
+            requirements: formatBookingRequirements(description, allergens),
+          }).catch((err) => {
+            request.log.error({ err, bookingId }, "Failed to send booking cancellation email");
+          });
+        }
         return reply.status(200).send(result);
       } catch (error) {
         if (error instanceof BookingError) {

@@ -5,13 +5,18 @@ export interface Table {
   seats: number;
 }
 
+// A table as listed in a slot of GET /slots (MH-120)
+export interface SlotTable extends Table {
+  booked: number; // seats taken on this table, canceled bookings not counted
+}
+
 export interface TimeSlot {
   id: number;
   date: string; // "YYYY-MM-DD"
   from: string; // "HH:MM"
   to: string; // "HH:MM"
   totalSeats: number;
-  tables: Table[];
+  tables: SlotTable[];
 }
 
 export interface CreateTableRequest {

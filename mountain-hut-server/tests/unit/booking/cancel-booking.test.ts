@@ -15,12 +15,15 @@ describe("cancelBooking (Unit Tests)", () => {
     userId: 1,
     slotId: 50,
     status: "PLACED",
+    partySize: 2,
+    description: null,
     createdAt: new Date("2026-11-10T10:00:00Z"),
   };
   const validSlot = {
     id: 50,
     date: "2026-11-20",
     from: "12:00", // (in the future compared to fixedNow)
+    to: "13:00",
   };
   const fixedNow = new Date("2026-11-18T10:00:00Z");
 
@@ -34,17 +37,35 @@ describe("cancelBooking (Unit Tests)", () => {
     const mockLimit = vi
       .fn()
       .mockResolvedValueOnce(userResult) // 1st query: usersTable
-      .mockResolvedValueOnce(reservationResult); // 2nd query: reservationsTable
+      .mockResolvedValueOnce(reservationResult) // 2nd query: selected reservation
+      .mockResolvedValueOnce([validSlot]); // 4th query: time slot
 
     mockUpdateWhere = vi.fn().mockResolvedValue(undefined);
     mockUpdateSet = vi.fn().mockReturnValue({ where: mockUpdateWhere });
 
+    let selectCount = 0;
     const fakeTx = {
-      select: () => ({
-        from: () => ({
-          where: () => ({ limit: mockLimit }),
-        }),
-      }),
+      select: () => {
+        const query = selectCount++;
+        return {
+          from: () => {
+            if (query === 0 || query === 1) {
+              return { where: () => ({ limit: mockLimit }) };
+            }
+            if (query === 2) {
+              return { where: vi.fn().mockResolvedValue(reservationResult) };
+            }
+            if (query === 3) {
+              return { where: () => ({ limit: mockLimit }) };
+            }
+            return {
+              innerJoin: () => ({
+                where: vi.fn().mockResolvedValue([]),
+              }),
+            };
+          },
+        };
+      },
       update: () => ({
         set: mockUpdateSet,
       }),

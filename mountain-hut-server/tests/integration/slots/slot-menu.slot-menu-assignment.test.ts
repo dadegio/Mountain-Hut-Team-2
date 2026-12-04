@@ -15,9 +15,9 @@ import {
   tablesTable,
   timeSlotMenuTable,
   timeSlotTable,
-} from "../../../src/db/schema.ts";
+} from "#src/db/schema";
 import { resetTestDatabase } from "../../test-database.ts";
-import { todayString } from "../../../src/slots/slot-rules.ts";
+import { todayString } from "#src/slots/slot-rules";
 
 /**
  * Integration tests for the slot ↔ menu assignment feature.
@@ -28,7 +28,7 @@ import { todayString } from "../../../src/slots/slot-rules.ts";
  * Only the database connection is replaced with a temporary SQLite database;
  * routes, validation, and queries are the real ones.
  */
-vi.mock("../../../src/db/database.ts", async () => {
+vi.mock("#src/db/database", async () => {
   const { createIsolatedTestDatabase } = await import("../../test-database.ts");
   const { db, client, cleanup } = createIsolatedTestDatabase();
   return {
@@ -39,13 +39,13 @@ vi.mock("../../../src/db/database.ts", async () => {
 });
 
 // Imported after vi.mock so that the routes use the temporary SQLite database
-const { db: testDb } = await import("../../../src/db/database.ts");
+const { db: testDb } = await import("#src/db/database");
 const { __integrationTestClient: client, __integrationTestCleanup: cleanup } =
-  (await import("../../../src/db/database.ts")) as unknown as {
+  (await import("#src/db/database")) as unknown as {
     __integrationTestClient: Client;
     __integrationTestCleanup: () => void;
   };
-const { buildApp } = await import("../../../src/server.ts");
+const { buildApp } = await import("#src/server");
 
 const app = buildApp({ logger: false });
 
@@ -319,7 +319,7 @@ describe("GET /api/v1/slots — menus not (yet) exposed in response", () => {
 
     const res = await app.inject({
       method: "GET",
-      url: `/api/v1/slots?date=${DAY}`,
+      url: `/api/v1/slots?from=${DAY}&to=${DAY}`,
     });
 
     expect(res.statusCode).toBe(200);
