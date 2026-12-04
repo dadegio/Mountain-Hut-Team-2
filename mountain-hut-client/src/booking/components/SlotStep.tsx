@@ -6,12 +6,10 @@ import { slotHasStarted } from "../../shared/utils/date.ts";
 import type { LoadedAvailability } from "../hooks/useAvailability.ts";
 import type { SlotAvailability } from "../types/availability.ts";
 import { MAX_PARTY_SIZE } from "../types/booking.ts";
+import { people, seats } from "../../shared/utils/formatting.ts";
 
 // Decorative only: afternoon slots and later get a moon, earlier ones a sun
 const isEvening = (from: string) => Number(from.slice(0, 2)) >= 16;
-
-const seats = (n: number) => `${n} ${n === 1 ? "seat" : "seats"}`;
-export const people = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
 
 interface SlotStepProps {
   date: string;

@@ -1,11 +1,11 @@
 import Icon from "../../shared/components/Icon.tsx";
 import { primaryButton, sectionCard as card } from "../../shared/styles.ts";
 import { formatDay } from "../../shared/utils/date.ts";
+import { people } from "../../shared/utils/formatting.ts";
 import type { SlotAvailability } from "../types/availability.ts";
 import type { BookingResult } from "../types/booking.ts";
 import type { HikerMatch } from "../types/hiker.ts";
 import { TemporaryPassword } from "./HikerStep.tsx";
-import { people } from "./SlotStep.tsx";
 
 export interface Confirmed {
   booking: BookingResult;

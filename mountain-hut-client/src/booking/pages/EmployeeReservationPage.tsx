@@ -4,7 +4,7 @@ import { createHiker } from "../api/hikers-api.ts";
 import ConfirmedReservation, {
   type Confirmed,
 } from "../components/ConfirmedReservation.tsx";
-import SlotStep, { people } from "../components/SlotStep.tsx";
+import SlotStep from "../components/SlotStep.tsx";
 import { useAvailability } from "../hooks/useAvailability.ts";
 import PageHeader from "../../shared/components/PageHeader.tsx";
 import Icon from "../../shared/components/Icon.tsx";
@@ -27,6 +27,7 @@ import {
 } from "../types/hiker.ts";
 import HikerStep from "../components/HikerStep.tsx";
 import { MAX_PARTY_SIZE } from "../types/booking.ts";
+import { people } from "../../shared/utils/formatting.ts";
 
 // The backend's message for a hiker that could not be created
 function creationError(err: unknown): string {
