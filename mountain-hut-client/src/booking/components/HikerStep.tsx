@@ -14,6 +14,8 @@ export interface AccountDetails {
   surname: string;
   email: string;
   phoneNumber: string;
+  emergencyContact: string;
+  notes: string;
 }
 
 export interface QuickDetails {
@@ -26,6 +28,8 @@ export const NO_ACCOUNT: AccountDetails = {
   surname: "",
   email: "",
   phoneNumber: "",
+  emergencyContact: "",
+  notes: "",
 };
 
 export const NO_QUICK: QuickDetails = { name: "", phoneNumber: "" };
@@ -233,6 +237,17 @@ export default function HikerStep({
             value={account.phoneNumber}
             onChange={(v) => onAccountChange("phoneNumber", v)}
             required
+          />
+          <Field
+            label="Emergency contact (optional)"
+            type="tel"
+            value={account.emergencyContact}
+            onChange={(v) => onAccountChange("emergencyContact", v)}
+          />
+          <Field
+            label="Additional notes (optional)"
+            value={account.notes}
+            onChange={(v) => onAccountChange("notes", v)}
           />
         </HikerFieldset>
       )}

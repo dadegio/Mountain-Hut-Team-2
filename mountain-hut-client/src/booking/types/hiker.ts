@@ -11,7 +11,15 @@ export interface HikerMatch {
 // POST /api/v1/users body (staff only)
 export type NewHiker =
   // "New account": a real account; the backend generates the password
-  | { type: "TEMPORARY"; name: string; surname: string; email: string; phoneNumber: string }
+  | {
+      type: "TEMPORARY";
+      name: string;
+      surname: string;
+      email: string;
+      phoneNumber: string;
+      emergencyContact?: string;
+      notes?: string;
+    }
   // "Just a name": cannot log in
   | { type: "THROWAWAY"; name: string; phoneNumber?: string };
 

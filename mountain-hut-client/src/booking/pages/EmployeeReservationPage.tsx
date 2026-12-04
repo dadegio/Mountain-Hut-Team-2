@@ -132,15 +132,23 @@ export default function EmployeeReservationPage() {
   // What the backend needs to create the hiker, or null while something required is missing
   function newHiker(): NewHiker | null {
     if (mode === "account") {
-      const details = {
+      const requiredDetails = {
         name: account.name.trim(),
         surname: account.surname.trim(),
         email: account.email.trim(),
         phoneNumber: account.phoneNumber.trim(),
       };
-      return Object.values(details).every(Boolean)
-        ? { type: "TEMPORARY", ...details }
-        : null;
+      if (!Object.values(requiredDetails).every(Boolean)) return null;
+
+      const emergencyContact = account.emergencyContact.trim();
+      const notes = account.notes.trim();
+
+      return {
+        type: "TEMPORARY",
+        ...requiredDetails,
+        ...(emergencyContact && { emergencyContact }),
+        ...(notes && { notes }),
+      };
     }
     if (mode === "temporary") {
       const name = quick.name.trim();
