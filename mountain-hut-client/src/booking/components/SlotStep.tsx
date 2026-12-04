@@ -5,9 +5,7 @@ import { inputBase } from "../../shared/styles.ts";
 import { slotHasStarted } from "../../shared/utils/date.ts";
 import type { LoadedAvailability } from "../hooks/useAvailability.ts";
 import type { SlotAvailability } from "../types/availability.ts";
-
-// Same limit as the backend
-export const MAX_PARTY_SIZE = 1000;
+import { MAX_PARTY_SIZE } from "../types/booking.ts";
 
 // Decorative only: afternoon slots and later get a moon, earlier ones a sun
 const isEvening = (from: string) => Number(from.slice(0, 2)) >= 16;
