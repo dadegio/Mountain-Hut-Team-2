@@ -25,6 +25,7 @@ function savedHike() {
     routeDescription: LAKE.description,
     intermediatePoints: LAKE.points,
     emergencyContactPhone: null,
+    partySize: 1,
     createdAt: "2030-06-01 10:00:00",
   };
 }
@@ -207,6 +208,7 @@ describe("RegisterHikePage (MH-140)", () => {
         routeDescription: LAKE.description,
         intermediatePoints: LAKE.points,
         emergencyContactPhone: "+39 333 123 4567",
+        party: { partySize: 1, members: [] },
       });
       expect(await screen.findByRole("status")).toHaveTextContent(
         `Hike to ${LAKE.destination} registered.`,

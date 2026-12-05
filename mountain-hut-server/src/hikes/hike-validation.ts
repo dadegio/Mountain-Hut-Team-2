@@ -1,6 +1,8 @@
 import type { RegisterHikeInput } from "#src/hikes/hike-schema";
+
 // MH-183: agreed limit for one hike (change here if the team picks another value)
 export const MAX_HIKE_HOURS = 24;
+
 /** Return a readable validation error, or null when chronology is valid. */
 export function validateHikeChronology(
   input: Pick<RegisterHikeInput, "departureAt" | "expectedReturnAt">,
