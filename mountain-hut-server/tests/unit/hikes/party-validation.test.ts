@@ -22,6 +22,7 @@ describe("MH-221 party validation", () => {
       hikePartySchema.safeParse({ partySize: 2, members: [member] }).success,
     ).toBe(true);
   });
+
   it("requires only a nonblank name and trims fields", () => {
     expect(
       hikePartySchema.parse({ partySize: 2, members: [{ name: " Anna " }] })
@@ -32,6 +33,7 @@ describe("MH-221 party validation", () => {
         .success,
     ).toBe(false);
   });
+
   it.each([0, -1, 1.5, 1001, "2"])(
     "rejects invalid party size %s",
     (partySize) => {
@@ -40,6 +42,7 @@ describe("MH-221 party validation", () => {
       ).toBe(false);
     },
   );
+
   it("accepts none or some additional member details", () => {
     expect(
       hikePartySchema.safeParse({ partySize: 4, members: [] }).success,
@@ -48,6 +51,7 @@ describe("MH-221 party validation", () => {
       hikePartySchema.safeParse({ partySize: 3, members: [member] }).success,
     ).toBe(true);
   });
+
   it("rejects too many members", () => {
     expect(
       hikePartySchema.safeParse({ partySize: 1, members: [member] }).success,
@@ -57,6 +61,7 @@ describe("MH-221 party validation", () => {
         .success,
     ).toBe(false);
   });
+
   it("rejects unexpected member fields, including user and hike ids", () => {
     expect(
       hikePartySchema.safeParse({
@@ -65,9 +70,11 @@ describe("MH-221 party validation", () => {
       }).success,
     ).toBe(false);
   });
+
   it.each(["0", "-1", "abc", "1.5"])("rejects invalid hike id %s", (id) => {
     expect(hikeIdParamsSchema.safeParse({ id }).success).toBe(false);
   });
+
   it("preserves old registration requests and validates an optional party", () => {
     expect(registerHikeSchema.safeParse(hike).success).toBe(true);
     expect(

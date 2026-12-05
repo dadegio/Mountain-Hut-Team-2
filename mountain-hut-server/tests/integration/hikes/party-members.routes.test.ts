@@ -21,6 +21,8 @@ vi.mock("#src/hikes/party-members", () => ({
 
 import { hikeRoutes } from "#src/hikes/hike-routes";
 import { listHikeParty, replaceHikeParty } from "#src/hikes/party-members";
+import { errorHandlerPlugin } from "#src/shared/plugins/error-handler";
+import { StatusCodes } from "http-status-codes";
 
 const url = "/hikes/12/party-members";
 const input = { partySize: 2, members: [{ name: "Anna" }] };
@@ -45,6 +47,7 @@ beforeEach(async () => {
     }
   });
 
+  app.register(errorHandlerPlugin);
   await app.register(hikeRoutes, { prefix: "/hikes" });
   await app.ready();
 });
@@ -55,11 +58,38 @@ const headers = (role: string) => ({ "x-test-role": role });
 
 describe("MH-221 party member routes", () => {
   it("returns 401 to guests", async () => {
-    expect((await app.inject({ method: "GET", url })).statusCode).toBe(401);
-    expect(
-      (await app.inject({ method: "PUT", url, payload: input })).statusCode,
-    ).toBe(401);
+    const get = await app.inject({ method: "GET", url });
+    expect(get.statusCode).toBe(StatusCodes.UNAUTHORIZED);
+    expect(get.json()).toEqual({ error: "Authentication required" });
+
+    const put = await app.inject({
+      method: "PUT",
+      url,
+      payload: input,
+    });
+    expect(put.statusCode).toBe(StatusCodes.UNAUTHORIZED);
+    expect(put.json()).toEqual({ error: "Authentication required" });
   });
+
+  it.each(["TEMPORARY", "THROWAWAY"])("rejects role %s", async (role) => {
+    const get = await app.inject({
+      method: "GET",
+      url,
+      headers: headers(role),
+    });
+    expect(get.statusCode).toBe(StatusCodes.FORBIDDEN);
+    expect(get.json()).toEqual({ error: "Insufficient permissions" });
+
+    const put = await app.inject({
+      method: "PUT",
+      url,
+      headers: headers(role),
+      payload: input,
+    });
+    expect(put.statusCode).toBe(StatusCodes.FORBIDDEN);
+    expect(put.json()).toEqual({ error: "Insufficient permissions" });
+  });
+
   it("passes the authenticated owner id on reads and updates", async () => {
     vi.mocked(listHikeParty).mockResolvedValue(party);
     vi.mocked(replaceHikeParty).mockResolvedValue(party);
@@ -68,7 +98,7 @@ describe("MH-221 party member routes", () => {
       url,
       headers: headers("HIKER"),
     });
-    expect(get.statusCode).toBe(200);
+    expect(get.statusCode).toBe(StatusCodes.OK);
     expect(get.json()).toEqual(party);
     expect(listHikeParty).toHaveBeenCalledWith(12, 7);
     const put = await app.inject({
@@ -77,9 +107,10 @@ describe("MH-221 party member routes", () => {
       headers: headers("HIKER"),
       payload: input,
     });
-    expect(put.statusCode).toBe(200);
+    expect(put.statusCode).toBe(StatusCodes.OK);
     expect(replaceHikeParty).toHaveBeenCalledWith(12, 7, input);
   });
+
   it.each(["EMPLOYEE", "MANAGER"])(
     "allows %s to read but not write",
     async (role) => {
@@ -87,7 +118,7 @@ describe("MH-221 party member routes", () => {
       expect(
         (await app.inject({ method: "GET", url, headers: headers(role) }))
           .statusCode,
-      ).toBe(200);
+      ).toBe(StatusCodes.OK);
       expect(listHikeParty).toHaveBeenCalledWith(12, undefined);
       expect(
         (
@@ -98,67 +129,79 @@ describe("MH-221 party member routes", () => {
             payload: input,
           })
         ).statusCode,
-      ).toBe(403);
+      ).toBe(StatusCodes.FORBIDDEN);
       expect(replaceHikeParty).not.toHaveBeenCalled();
     },
   );
-  it.each(["TEMPORARY", "THROWAWAY"])("rejects role %s", async (role) => {
-    expect(
-      (await app.inject({ method: "GET", url, headers: headers(role) }))
-        .statusCode,
-    ).toBe(403);
-    expect(
-      (
-        await app.inject({
-          method: "PUT",
-          url,
-          headers: headers(role),
-          payload: input,
-        })
-      ).statusCode,
-    ).toBe(403);
-  });
+
   it("returns 404 for an unavailable or nonowned hike", async () => {
     vi.mocked(listHikeParty).mockResolvedValue(null);
     vi.mocked(replaceHikeParty).mockResolvedValue(null);
-    expect(
-      (await app.inject({ method: "GET", url, headers: headers("HIKER") }))
-        .statusCode,
-    ).toBe(404);
-    expect(
-      (
-        await app.inject({
-          method: "PUT",
-          url,
-          headers: headers("HIKER"),
-          payload: input,
-        })
-      ).statusCode,
-    ).toBe(404);
+
+    const get = await app.inject({
+      method: "GET",
+      url,
+      headers: headers("HIKER"),
+    });
+    expect(get.statusCode).toBe(StatusCodes.NOT_FOUND);
+    expect(get.json()).toEqual({ error: "Hike not found" });
+
+    const put = await app.inject({
+      method: "PUT",
+      url,
+      headers: headers("HIKER"),
+      payload: input,
+    });
+    expect(put.statusCode).toBe(StatusCodes.NOT_FOUND);
+    expect(put.json()).toEqual({ error: "Hike not found" });
   });
-  it("rejects invalid ids and too many members before calling services", async () => {
-    expect(
-      (
-        await app.inject({
-          method: "GET",
-          url: "/hikes/0/party-members",
-          headers: headers("HIKER"),
-        })
-      ).statusCode,
-    ).toBe(400);
-    expect(
-      (
-        await app.inject({
-          method: "PUT",
-          url,
-          headers: headers("HIKER"),
-          payload: { partySize: 1, members: [{ name: "Anna" }] },
-        })
-      ).statusCode,
-    ).toBe(400);
+
+  it("rejects invalid ids", async () => {
+    const get = await app.inject({
+      method: "GET",
+      url: "/hikes/0/party-members",
+      headers: headers("HIKER"),
+    });
+    expect(get.statusCode).toBe(StatusCodes.BAD_REQUEST);
+    expect(get.json()).toEqual({
+      error: "Too small: expected number to be >0",
+    });
+
+    const put = await app.inject({
+      method: "PUT",
+      url: "/hikes/0/party-members",
+      headers: headers("HIKER"),
+    });
+    expect(put.statusCode).toBe(StatusCodes.BAD_REQUEST);
+    expect(put.json()).toEqual({
+      error: "Too small: expected number to be >0",
+    });
+  });
+
+  it("rejects too many members before calling services", async () => {
+    const put = await app.inject({
+      method: "PUT",
+      url,
+      headers: headers("HIKER"),
+      payload: { partySize: 1, members: [{ name: "Anna" }] },
+    });
+    expect(put.statusCode).toBe(StatusCodes.BAD_REQUEST);
     expect(listHikeParty).not.toHaveBeenCalled();
     expect(replaceHikeParty).not.toHaveBeenCalled();
   });
+
+  it("rejects incorrect body", async () => {
+    const put = await app.inject({
+      method: "PUT",
+      url,
+      headers: headers("HIKER"),
+      payload: { partySize: -1, members: [{ name: "Anna" }] },
+    });
+    expect(put.statusCode).toBe(StatusCodes.BAD_REQUEST);
+    expect(listHikeParty).not.toHaveBeenCalled();
+    expect(replaceHikeParty).not.toHaveBeenCalled();
+  });
+
   it.each([{ members: [] }, { members: [{ name: "Anna" }] }])(
     "accepts optional details (%j)",
     async ({ members }) => {
@@ -180,18 +223,19 @@ describe("MH-221 party member routes", () => {
         headers: headers("HIKER"),
         payload,
       });
-      expect(response.statusCode).toBe(200);
+      expect(response.statusCode).toBe(StatusCodes.OK);
       expect(response.json()).toEqual(result);
       expect(replaceHikeParty).toHaveBeenCalledWith(12, 7, payload);
     },
   );
+
   it("handles service errors", async () => {
     vi.mocked(listHikeParty).mockRejectedValue(new Error("DB error"));
     vi.mocked(replaceHikeParty).mockRejectedValue(new Error("DB error"));
     expect(
       (await app.inject({ method: "GET", url, headers: headers("HIKER") }))
         .statusCode,
-    ).toBe(500);
+    ).toBe(StatusCodes.INTERNAL_SERVER_ERROR);
     expect(
       (
         await app.inject({
@@ -201,6 +245,6 @@ describe("MH-221 party member routes", () => {
           payload: input,
         })
       ).statusCode,
-    ).toBe(500);
+    ).toBe(StatusCodes.INTERNAL_SERVER_ERROR);
   });
 });
