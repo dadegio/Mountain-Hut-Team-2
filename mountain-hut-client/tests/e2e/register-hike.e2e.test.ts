@@ -68,6 +68,12 @@ async function myHikes(page: Page) {
   return res.json();
 }
 
+async function hikeParty(page: Page, hikeId: number) {
+  const res = await page.request.get(`/api/v1/hikes/${hikeId}/party-members`);
+  expect(res.status()).toBe(200);
+  return res.json();
+}
+
 const field = {
   destination: (page: Page) => page.getByLabel("Destination", { exact: true }),
   route: (page: Page) => page.getByLabel("Route details"),
@@ -75,6 +81,14 @@ const field = {
   departure: (page: Page) => page.getByLabel("Departure", { exact: true }),
   expectedReturn: (page: Page) => page.getByLabel("Expected return"),
   contact: (page: Page) => page.getByLabel(/Emergency contact/),
+  partySize: (page: Page) => page.locator("#partySize"),
+  increaseParty: (page: Page) =>
+    page.getByRole("button", { name: "Increase party size" }),
+  decreaseParty: (page: Page) =>
+    page.getByRole("button", { name: "Decrease party size" }),
+  addMember: (page: Page) => page.getByRole("button", { name: "Add member" }),
+  memberGroup: (page: Page, n: number) =>
+    page.getByRole("group", { name: `Member ${n}` }),
 };
 const registerButton = (page: Page) =>
   page.getByRole("button", { name: "Register hike" });
@@ -273,3 +287,183 @@ test.describe("registering a hike (MH-20)", () => {
   });
 });
 
+test.describe("registering party members (MH-23)", () => {
+  test("registers a hike with party size and named companions, and shows them in My hikes", async ({
+    page,
+  }) => {
+    await openAsNewHiker(page);
+    const day = dayFromToday(1);
+    const destination = unique("Refuge");
+
+    await field.destination(page).fill(destination);
+    await field.route(page).fill("Ridge trail to the refuge");
+    await field.departure(page).fill(`${day}T08:00`);
+    await page.getByRole("button", { name: "5 h", exact: true }).click();
+
+    await field.increaseParty(page).click();
+    await field.increaseParty(page).click();
+    await field.increaseParty(page).click();
+    await expect(field.partySize(page)).toHaveValue("4");
+    await expect(
+      page.getByText("0 of 3 companions named – details are optional"),
+    ).toBeVisible();
+
+    await field.addMember(page).click();
+    const member1 = field.memberGroup(page, 1);
+    await member1.getByLabel("Name", { exact: true }).fill("Anna");
+    await member1.getByLabel("Surname (optional)").fill("Rossi");
+    await member1.getByLabel("Phone (optional)").fill("+39 333 111 2222");
+
+    await field.addMember(page).click();
+    const member2 = field.memberGroup(page, 2);
+    await member2.getByLabel("Name", { exact: true }).fill("Marco");
+
+    await expect(
+      page.getByText("2 of 3 companions named – details are optional"),
+    ).toBeVisible();
+
+    await registerButton(page).click();
+
+    await expect(page.getByRole("status")).toContainText(
+      `Hike to ${destination} registered.`,
+    );
+    await expect(field.partySize(page)).toHaveValue("1");
+
+    const saved = (await myHikes(page)).find(
+      (hike: { destination: string }) => hike.destination === destination,
+    );
+    expect(saved).toMatchObject({ partySize: 4 });
+
+    const party = await hikeParty(page, saved.id);
+    expect(party).toMatchObject({
+      partySize: 4,
+      members: [
+        { name: "Anna", surname: "Rossi", phoneNumber: "+39 333 111 2222" },
+        { name: "Marco", surname: null, phoneNumber: null },
+      ],
+    });
+
+    await page.getByRole("link", { name: "See my hikes" }).click();
+    await expect(page).toHaveURL(/\/my-hikes/);
+    const upcoming = page.getByRole("tabpanel", { name: "Upcoming hikes" });
+    await expect(upcoming.getByText(destination)).toBeVisible();
+    await expect(upcoming.getByText("Party of 4")).toBeVisible();
+    await expect(upcoming.getByText("2 of 3 companions named")).toBeVisible();
+
+    const membersList = upcoming.getByRole("list", { name: "Party members" });
+    await expect(membersList.getByText("Anna Rossi")).toBeVisible();
+    await expect(membersList.getByText("+39 333 111 2222")).toBeVisible();
+    await expect(membersList.getByText("Marco")).toBeVisible();
+  });
+
+  test("registers a hike with party size > 1 and no named companions", async ({
+    page,
+  }) => {
+    await openAsNewHiker(page);
+    const day = dayFromToday(1);
+    const destination = unique("Col");
+
+    await field.destination(page).fill(destination);
+    await field.route(page).fill("Direct ascent to the col");
+    await field.departure(page).fill(`${day}T09:00`);
+    await page.getByRole("button", { name: "3 h", exact: true }).click();
+
+    await field.increaseParty(page).click();
+    await field.increaseParty(page).click();
+    await expect(field.partySize(page)).toHaveValue("3");
+
+    await registerButton(page).click();
+    await expect(page.getByRole("status")).toContainText(
+      `Hike to ${destination} registered.`,
+    );
+
+    await page.getByRole("link", { name: "See my hikes" }).click();
+    await expect(page).toHaveURL(/\/my-hikes/);
+    const upcoming = page.getByRole("tabpanel", { name: "Upcoming hikes" });
+    await expect(upcoming.getByText(destination)).toBeVisible();
+    await expect(upcoming.getByText("Party of 3")).toBeVisible();
+    await expect(upcoming.getByText("no companions named")).toBeVisible();
+    await expect(
+      upcoming.getByRole("list", { name: "Party members" }),
+    ).toHaveCount(0);
+  });
+
+  test('displays "Just you" in My hikes for a solo hike', async ({ page }) => {
+    await openAsNewHiker(page);
+    const day = dayFromToday(1);
+    const destination = unique("Peak");
+
+    await field.destination(page).fill(destination);
+    await field.route(page).fill("Solo ridge hike");
+    await field.departure(page).fill(`${day}T07:00`);
+    await page.getByRole("button", { name: "3 h", exact: true }).click();
+    await expect(field.partySize(page)).toHaveValue("1");
+
+    await registerButton(page).click();
+    await expect(page.getByRole("status")).toContainText(
+      `Hike to ${destination} registered.`,
+    );
+
+    await page.getByRole("link", { name: "See my hikes" }).click();
+    await expect(page).toHaveURL(/\/my-hikes/);
+    const upcoming = page.getByRole("tabpanel", { name: "Upcoming hikes" });
+    await expect(upcoming.getByText(destination)).toBeVisible();
+    await expect(upcoming.getByText("Just you")).toBeVisible();
+  });
+
+  test("enforces party capacity and allows adding and removing members", async ({
+    page,
+  }) => {
+    await openAsNewHiker(page);
+
+    await field.increaseParty(page).click();
+    await expect(field.partySize(page)).toHaveValue("2");
+    await expect(field.addMember(page)).toBeEnabled();
+
+    await field.addMember(page).click();
+    await expect(field.memberGroup(page, 1)).toBeVisible();
+    await expect(field.addMember(page)).toBeDisabled();
+    await expect(field.decreaseParty(page)).toBeDisabled();
+    await expect(
+      page.getByText(/Remove a member to make the party smaller\./),
+    ).toBeVisible();
+
+    await field
+      .memberGroup(page, 1)
+      .getByRole("button", { name: "Remove member 1" })
+      .click();
+    await expect(field.memberGroup(page, 1)).toHaveCount(0);
+    await expect(field.addMember(page)).toBeEnabled();
+    await expect(field.decreaseParty(page)).toBeEnabled();
+  });
+
+  test("validates companion name and phone number before registering", async ({
+    page,
+  }) => {
+    await openAsNewHiker(page);
+    const day = dayFromToday(1);
+
+    await field.destination(page).fill("Summit");
+    await field.route(page).fill("Main path");
+    await field.departure(page).fill(`${day}T08:00`);
+    await page.getByRole("button", { name: "3 h", exact: true }).click();
+
+    await field.increaseParty(page).click();
+    await field.addMember(page).click();
+    await registerButton(page).click();
+
+    await expect(page.getByRole("alert")).toHaveText(
+      "Enter a name or remove member 1.",
+    );
+
+    const member1 = field.memberGroup(page, 1);
+    await member1.getByLabel("Name", { exact: true }).fill("Luca");
+    await member1.getByLabel("Phone (optional)").fill("12");
+    await registerButton(page).click();
+
+    await expect(page.getByRole("alert")).toHaveText(
+      "The phone of member 1 must be between 3 and 40 characters.",
+    );
+    expect(await myHikes(page)).toEqual([]);
+  });
+});
