@@ -47,8 +47,13 @@ export const hikeRoutes: FastifyPluginAsync = async (server) => {
       preHandler: requireAccount,
       schema: {
         tags: ["Hikes"],
-        summary: "TODO",
-        description: "TODO",
+        summary: "Get hike party size and companion details",
+        description: `
+Returns the total party size and the list of additional companions registered for a hike.
+
+- Hikers can view only their own hikes, while employees and managers can view any hike.
+- Returns 404 if the hike does not exist or is not accessible to the caller.
+`,
         params: hikeIdParamsSchema,
       },
     },
@@ -73,8 +78,13 @@ export const hikeRoutes: FastifyPluginAsync = async (server) => {
       preHandler: requireHiker,
       schema: {
         tags: ["Hikes"],
-        summary: "TODO",
-        description: "TODO",
+        summary: "Replace hike party size and companion details",
+        description: `
+Updates the total party size and replaces the list of additional companions for a hike owned by the authenticated hiker.
+
+- Accepts up to partySize - 1 additional members (with required name and optional surname and phone number), or an empty list to reset to a solo hike.
+- Returns 404 if the hike does not exist or belongs to another hiker.
+`,
         params: hikeIdParamsSchema,
         body: hikePartySchema,
       },
