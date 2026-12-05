@@ -12,25 +12,36 @@ import {
 } from "drizzle-orm";
 
 import { db } from "#src/db/database";
-import { hikesTable, usersTable } from "#src/db/schema";
+import { hikePartyMembersTable, hikesTable, usersTable } from "#src/db/schema";
 import type { RegisterHikeInput, StaffHikeQuery } from "#src/hikes/hike-schema";
 
 export class HikeRepository {
   /** Only the authenticated user's id may be used; never trust a client userId. */
   static async registerHike(userId: number, input: RegisterHikeInput) {
-    const [hike] = await db
-      .insert(hikesTable)
-      .values({
-        userId,
-        departureAt: new Date(input.departureAt).toISOString(),
-        expectedReturnAt: new Date(input.expectedReturnAt).toISOString(),
-        destination: input.destination,
-        routeDescription: input.routeDescription,
-        intermediatePoints: input.intermediatePoints ?? [],
-        emergencyContactPhone: input.emergencyContactPhone ?? null,
-      })
-      .returning();
-    return hike;
+    return db.transaction(async (tx) => {
+      const [hike] = await tx
+        .insert(hikesTable)
+        .values({
+          userId,
+          departureAt: new Date(input.departureAt).toISOString(),
+          expectedReturnAt: new Date(input.expectedReturnAt).toISOString(),
+          destination: input.destination,
+          routeDescription: input.routeDescription,
+          intermediatePoints: input.intermediatePoints ?? [],
+          emergencyContactPhone: input.emergencyContactPhone ?? null,
+          partySize: input.party?.partySize ?? 1,
+        })
+        .returning();
+      if (input.party?.members.length) {
+        await tx.insert(hikePartyMembersTable).values(
+          input.party.members.map((member) => ({
+            ...member,
+            hikeId: hike.id,
+          })),
+        );
+      }
+      return hike;
+    });
   }
 
   /**
@@ -81,6 +92,7 @@ export class HikeRepository {
         routeDescription: hikesTable.routeDescription,
         intermediatePoints: hikesTable.intermediatePoints,
         emergencyContactPhone: hikesTable.emergencyContactPhone,
+        partySize: hikesTable.partySize,
         createdAt: hikesTable.createdAt,
         completedAt: hikesTable.completedAt,
         hikerName: usersTable.name,

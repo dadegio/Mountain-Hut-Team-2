@@ -40,6 +40,7 @@ const planned = {
   intermediatePoints: [],
   emergencyContactPhone: null,
   completedAt: null,
+  partySize: 2,
   createdAt: "2030-06-01 10:00:00",
 };
 

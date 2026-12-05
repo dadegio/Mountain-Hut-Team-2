@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { getRegisteredHikes } from "../api/hikes-api.ts";
-import type { StaffHike } from "../types/hike.ts";
+import { useHikeParties, type MembersByHike } from "../hooks/useHikeParties.ts";
+import type { PartyMember, StaffHike } from "../types/hike.ts";
 import { formatHikeTime } from "../utils/hike-time.ts";
+import { namedCompanionsLabel, partySizeLabel } from "../utils/hike-party.ts";
 import PageHeader from "../../shared/components/PageHeader.tsx";
 import SectionTitle from "../../shared/components/SectionTitle.tsx";
 import Icon from "../../shared/components/Icon.tsx";
@@ -10,8 +12,6 @@ import { primaryButton, sectionCard as card } from "../../shared/styles.ts";
 // MH-21 is about who is on the mountain now; upcoming and past hikes are extra context
 type Group = "active" | "upcoming" | "past";
 
-// The hikes of the last load, already grouped and sorted. This is worked out
-// when the data arrives, so that rendering never needs the current time.
 interface LoadedStaffHikes {
   groups: Record<Group, StaffHike[]>;
   updatedAt: string;
@@ -30,7 +30,6 @@ function groupOf(hike: StaffHike, now: number): Group {
   return "upcoming";
 }
 
-// On a hike: back soonest first · upcoming: leaving soonest first · past: most recently back first
 function sortGroups(groups: Record<Group, StaffHike[]>) {
   groups.active.sort((a, b) => time(a.expectedReturnAt) - time(b.expectedReturnAt));
   groups.upcoming.sort((a, b) => time(a.departureAt) - time(b.departureAt));
@@ -47,7 +46,22 @@ function telHref(phone: string): string {
   return `tel:${phone.replace(/[^\d+]/g, "")}`;
 }
 
-function StaffHikeCard({ hike, group }: { hike: StaffHike; group: Group }) {
+// The party size counts the hiker. Same wording as My Hikes, "Hiker alone" for staff.
+function partyLabel(partySize: number, members?: PartyMember[]): string {
+  const size = partySizeLabel(partySize, "Hiker alone");
+  if (partySize <= 1 || !members) return size;
+  return `${size} · ${namedCompanionsLabel(partySize, members.length)}`;
+}
+
+function StaffHikeCard({
+  hike,
+  group,
+  members,
+}: {
+  hike: StaffHike;
+  group: Group;
+  members?: PartyMember[];
+}) {
   return (
     <li
       className={`rounded-xl border px-4 py-3 ${
@@ -84,7 +98,32 @@ function StaffHikeCard({ hike, group }: { hike: StaffHike; group: Group }) {
             <dd className="text-stone-800">{hike.intermediatePoints.join(" → ")}</dd>
           </div>
         )}
+        <div className="flex gap-2">
+          <dt className="w-28 shrink-0 text-stone-500">Party</dt>
+          <dd className="font-semibold text-stone-900">{partyLabel(hike.partySize, members)}</dd>
+        </div>
       </dl>
+
+      {members && members.length > 0 && (
+        <ul aria-label="Party members" className="mt-2 space-y-1 text-sm sm:ml-30">
+          {members.map((member) => (
+            <li key={member.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+              <span className="inline-flex items-center gap-1.5 text-stone-800">
+                <Icon name="user" className="w-4 h-4 text-stone-400" />
+                {member.surname ? `${member.name} ${member.surname}` : member.name}
+              </span>
+              {member.phoneNumber && (
+                <a
+                  href={telHref(member.phoneNumber)}
+                  className="font-medium text-green-700 hover:underline"
+                >
+                  {member.phoneNumber}
+                </a>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
 
       <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 border-t border-stone-200 pt-2 text-sm">
         {hike.hiker.phoneNumber ? (
@@ -117,12 +156,14 @@ function HikeList({
   label,
   empty,
   maxHeight,
+  members,
 }: {
   hikes: StaffHike[];
   group: Group;
   label: string;
   empty: string;
   maxHeight: string;
+  members: MembersByHike;
 }) {
   if (hikes.length === 0) {
     return (
@@ -134,7 +175,7 @@ function HikeList({
   return (
     <ul aria-label={label} className={`space-y-2 overflow-y-auto pr-1 ${maxHeight}`}>
       {hikes.map((hike) => (
-        <StaffHikeCard key={hike.id} hike={hike} group={group} />
+        <StaffHikeCard key={hike.id} hike={hike} group={group} members={members[hike.id]} />
       ))}
     </ul>
   );
@@ -175,6 +216,14 @@ export default function StaffHikesPage() {
   }
 
   const groups = loaded?.groups;
+
+  // MH-222: the members of hikes that are out or still to come (past parties are
+  // not needed). A new load asks again, so Refresh also refreshes the parties.
+  const partyHikes = useMemo(
+    () => (groups ? [...groups.active, ...groups.upcoming] : []),
+    [groups],
+  );
+  const members = useHikeParties(partyHikes, loaded);
 
   return (
     <div className="relative left-1/2 w-[min(80rem,calc(100vw-2rem))] -translate-x-1/2 space-y-6">
@@ -233,6 +282,7 @@ export default function StaffHikesPage() {
               label="Hikers on a hike now"
               empty="Nobody is out on a hike right now"
               maxHeight="max-h-[70vh]"
+              members={members}
             />
           </section>
 
@@ -249,6 +299,7 @@ export default function StaffHikesPage() {
                 label="Upcoming hikes"
                 empty="No upcoming hikes"
                 maxHeight="max-h-[30vh]"
+                members={members}
               />
             </section>
             <div className="border-t border-stone-200" />
@@ -260,6 +311,7 @@ export default function StaffHikesPage() {
                 label="Past hikes"
                 empty="No past hikes"
                 maxHeight="max-h-[30vh]"
+                members={members}
               />
             </section>
           </aside>

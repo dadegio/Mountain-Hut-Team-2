@@ -30,3 +30,4 @@ export function requireRole(
 
 export const requireStaff = requireRole(["EMPLOYEE", "MANAGER"]);
 export const requireHiker = requireRole(["HIKER"]);
+export const requireAccount = requireRole(["HIKER", "EMPLOYEE", "MANAGER"]);

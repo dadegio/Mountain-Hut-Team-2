@@ -1,13 +1,14 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import StaffHikesPage from "../../../src/hikes/pages/StaffHikesPage.tsx";
-import { getRegisteredHikes } from "../../../src/hikes/api/hikes-api.ts";
-import type { StaffHike } from "../../../src/hikes/types/hike.ts";
+import { getHikeParty, getRegisteredHikes } from "../../../src/hikes/api/hikes-api.ts";
+import type { PartyMember, StaffHike } from "../../../src/hikes/types/hike.ts";
 
 vi.mock("../../../src/hikes/api/hikes-api.ts", () => ({
   getRegisteredHikes: vi.fn(),
+  getHikeParty: vi.fn(),
 }));
 
 const HOUR = 60 * 60 * 1000;
@@ -25,6 +26,7 @@ function hike(overrides: Partial<StaffHike> & { from: number; to: number }): Sta
     routeDescription: "Via the Chiaretto lake",
     intermediatePoints: ["Lago Chiaretto", "Viso Mozzo"],
     emergencyContactPhone: null,
+    partySize: 1,
     completedAt: null,
     createdAt: at(-100),
     hiker: { name: "Giulia", surname: "Verdi", phoneNumber: "+39 333 987 6543" },
@@ -191,5 +193,112 @@ describe("StaffHikesPage (MH-21 staff view)", () => {
     await user.click(screen.getByRole("button", { name: "Retry" }));
 
     expect(await screen.findByText("Nobody is out on a hike right now")).toBeInTheDocument();
+  });
+});
+
+function member(id: number, name: string, extra: Partial<PartyMember> = {}): PartyMember {
+  return { id, hikeId: 1, name, surname: null, phoneNumber: null, ...extra };
+}
+
+describe("StaffHikesPage party members (MH-222)", () => {
+  beforeEach(() => {
+    nextId = 1;
+    vi.mocked(getRegisteredHikes).mockReset();
+    vi.mocked(getHikeParty).mockReset();
+  });
+
+  it("shows 'Hiker alone' for a party of 1 without asking for members", async () => {
+    vi.mocked(getRegisteredHikes).mockResolvedValue([hike({ from: -1, to: 2 })]);
+    renderPage();
+
+    expect(await screen.findByText("Hiker alone")).toBeInTheDocument();
+    expect(getHikeParty).not.toHaveBeenCalled();
+  });
+
+  it("shows the party size and the named members with call links", async () => {
+    vi.mocked(getRegisteredHikes).mockResolvedValue([hike({ from: -1, to: 2, partySize: 4 })]);
+    vi.mocked(getHikeParty).mockResolvedValue({
+      partySize: 4,
+      members: [
+        member(10, "Anna", { surname: "Rossi", phoneNumber: "+39 333 111 2222" }),
+        member(11, "Marco"),
+      ],
+    });
+    renderPage();
+
+    const list = within(await screen.findByRole("list", { name: "Party members" }));
+    const rows = list.getAllByRole("listitem");
+    expect(rows).toHaveLength(2);
+    expect(within(rows[0]).getByText("Anna Rossi")).toBeInTheDocument();
+    expect(within(rows[0]).getByRole("link", { name: "+39 333 111 2222" })).toHaveAttribute(
+      "href",
+      "tel:+393331112222",
+    );
+    expect(rows[1]).toHaveTextContent(/^Marco$/);
+    expect(within(rows[1]).queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.getByText("Party of 4 · 2 of 3 companions named")).toBeInTheDocument();
+    expect(getHikeParty).toHaveBeenCalledWith(1);
+  });
+
+  it("shows the size before the members arrive", async () => {
+    vi.mocked(getRegisteredHikes).mockResolvedValue([hike({ from: -1, to: 2, partySize: 3 })]);
+    vi.mocked(getHikeParty).mockReturnValue(new Promise(() => {}));
+    renderPage();
+
+    expect(await screen.findByText("Party of 3")).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Party members" })).not.toBeInTheDocument();
+  });
+
+  it("loads members for hikes out now and upcoming, but not past ones", async () => {
+    vi.mocked(getRegisteredHikes).mockResolvedValue([
+      hike({ from: -1, to: 2, partySize: 2 }),
+      hike({ from: 2, to: 5, partySize: 2 }),
+      hike({ from: -72, to: -66, completedAt: at(-66), partySize: 2 }),
+    ]);
+    vi.mocked(getHikeParty).mockResolvedValue({ partySize: 2, members: [] });
+    renderPage();
+
+    await screen.findAllByText("Party of 2 · no companions named");
+    expect(getHikeParty).toHaveBeenCalledTimes(2);
+    expect(getHikeParty).toHaveBeenCalledWith(1);
+    expect(getHikeParty).toHaveBeenCalledWith(2);
+    expect(within(panel("Past")).getByText("Party of 2")).toBeInTheDocument();
+  });
+
+  it("keeps the party size and shows no error when the members cannot be loaded", async () => {
+    vi.mocked(getRegisteredHikes).mockResolvedValue([hike({ from: -1, to: 2, partySize: 3 })]);
+    vi.mocked(getHikeParty).mockRejectedValue(new Error("API error 500"));
+    renderPage();
+
+    expect(await screen.findByText("Party of 3")).toBeInTheDocument();
+    await waitFor(() => expect(getHikeParty).toHaveBeenCalledWith(1));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("asks for the parties again with Refresh", async () => {
+    vi.mocked(getRegisteredHikes).mockResolvedValue([hike({ from: -1, to: 2, partySize: 2 })]);
+    vi.mocked(getHikeParty).mockResolvedValueOnce({ partySize: 2, members: [] });
+    vi.mocked(getHikeParty).mockResolvedValueOnce({ partySize: 2, members: [member(10, "Anna")] });
+    const { user } = renderPage();
+    await screen.findByText("Party of 2 · no companions named");
+
+    await user.click(screen.getByRole("button", { name: "Refresh" }));
+
+    expect(await screen.findByText("Anna")).toBeInTheDocument();
+    expect(getHikeParty).toHaveBeenCalledTimes(2);
+  });
+
+  it("drops the members of a hike that is completed after a Refresh", async () => {
+    const out = hike({ from: -1, to: 2, partySize: 2 });
+    vi.mocked(getRegisteredHikes).mockResolvedValueOnce([out]);
+    vi.mocked(getRegisteredHikes).mockResolvedValueOnce([{ ...out, completedAt: at(0) }]);
+    vi.mocked(getHikeParty).mockResolvedValue({ partySize: 2, members: [member(10, "Anna")] });
+    const { user } = renderPage();
+    await screen.findByText("Anna");
+
+    await user.click(screen.getByRole("button", { name: "Refresh" }));
+
+    expect(await within(panel("Past")).findByText("Party of 2")).toBeInTheDocument();
+    expect(screen.queryByText("Anna")).not.toBeInTheDocument();
   });
 });
