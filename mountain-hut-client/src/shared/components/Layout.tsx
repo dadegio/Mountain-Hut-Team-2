@@ -1,12 +1,15 @@
 import { Outlet, useLocation } from "react-router";
 import Navbar from "./Navbar";
 import { BrandIcon } from "./Logo.tsx";
+import OverdueAlertsProvider from "../../hikes/alerts/OverdueAlertsProvider.tsx";
 
 export default function Layout() {
   const location = useLocation();
   const isHome = location.pathname === "/";
 
   return (
+    // MH-205: overdue hiker pop-ups on every page, for staff only
+    <OverdueAlertsProvider>
     <div className="min-h-screen flex flex-col bg-stone-50 text-stone-800 pt-14 overflow-x-clip">
       <Navbar />
 
@@ -24,5 +27,6 @@ export default function Layout() {
         </div>
       </footer>
     </div>
+    </OverdueAlertsProvider>
   );
 }

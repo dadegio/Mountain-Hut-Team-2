@@ -4,6 +4,7 @@ import { useAuth } from "../../auth/hooks/useAuth.ts";
 import Icon from "./Icon.tsx";
 import Logo from "./Logo.tsx";
 import LogoutConfirmDialog from "./LogoutConfirmDialog.tsx";
+import { useOverdueAlerts } from "../../hikes/alerts/overdue-alerts-context.ts";
 
 type Role = string | null; // null = guest
 
@@ -52,6 +53,23 @@ export default function Navbar() {
   const role: Role = user?.type ?? null;
   const isStaff = role !== null && STAFF.includes(role);
   const visibleItems = navItems.filter((item) => item.show(role));
+  const overdue = useOverdueAlerts();
+  // MH-205: how many hikers are overdue (always 0 if not staff); a click shows their pop-ups again
+  const overdueBadge = (extraClass: string) =>
+    overdue.count > 0 ? (
+      <button
+        type="button"
+        onClick={() => {
+          setIsOpen(false);
+          overdue.showAll();
+        }}
+        aria-label={`${overdue.count} overdue ${overdue.count === 1 ? "hiker" : "hikers"}`}
+        className={`inline-flex items-center gap-1.5 rounded-full bg-red-600 px-2.5 py-1 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-red-700 cursor-pointer animate-pop-in ${extraClass}`}
+      >
+        <Icon name="warning" className="w-4 h-4" />
+        {overdue.count}
+      </button>
+    ) : null;
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -104,6 +122,7 @@ export default function Navbar() {
 
           {user && (
             <>
+              {overdueBadge("")}
               {isStaff && (
                 <a
                   href={MAIL_SERVICE_URL}
@@ -181,6 +200,9 @@ export default function Navbar() {
             </>
           )}
         </div>
+
+        {/* Mobile: the overdue badge stays visible next to the menu toggle */}
+        <div className="md:hidden ml-auto mr-2">{overdueBadge("")}</div>
 
         {/* Mobile menu toggle */}
         <button
