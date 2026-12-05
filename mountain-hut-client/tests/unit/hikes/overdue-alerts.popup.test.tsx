@@ -18,6 +18,7 @@ vi.mock("../../../src/hikes/api/overdue-api.ts", () => ({
 }));
 
 const getAlerts = vi.mocked(getOverdueNotifications);
+const pageButton = vi.fn();
 const markRead = vi.mocked(markOverdueNotificationRead);
 
 function alert(
@@ -61,7 +62,20 @@ function renderAs(type: User["type"] | null) {
       <MemoryRouter>
         <Routes>
           <Route element={<Layout />}>
-            <Route index element={<p>Page</p>} />
+            <Route
+              index
+              element={
+                <>
+                  <p>Page</p>
+                  <label>
+                    Notes <input />
+                  </label>
+                  <button type="button" onClick={pageButton}>
+                    Save booking
+                  </button>
+                </>
+              }
+            />
           </Route>
         </Routes>
       </MemoryRouter>
@@ -71,7 +85,7 @@ function renderAs(type: User["type"] | null) {
   return { ...view, logout: () => view.rerender(tree(null)) };
 }
 
-const dialog = () => screen.queryByRole("alertdialog");
+const dialog = () => screen.queryByRole("region");
 const badge = () => screen.queryAllByRole("button", { name: /overdue hikers?$/ })[0];
 
 async function nextPoll() {
@@ -83,6 +97,7 @@ async function nextPoll() {
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   getAlerts.mockReset().mockResolvedValue([]);
+  pageButton.mockReset();
   markRead.mockReset().mockImplementation(async (id) => ({ id, read: true }));
 });
 
@@ -111,7 +126,7 @@ describe("MH-205 overdue pop-up: who gets it", () => {
     getAlerts.mockResolvedValue([alert(1, 10, 1)]);
     renderAs(type);
 
-    const popup = await screen.findByRole("alertdialog", { name: "Anna Alpine is overdue" });
+    const popup = await screen.findByRole("region", { name: "Anna Alpine is overdue" });
     expect(popup).toHaveTextContent(/2 hours late · expected back/);
     expect(within(popup).getByText("Monviso")).toBeInTheDocument();
     expect(within(popup).getByRole("link", { name: "+390001" })).toHaveAttribute("href", "tel:+390001");
@@ -122,7 +137,7 @@ describe("MH-205 overdue pop-up: who gets it", () => {
     getAlerts.mockResolvedValue([alert(5, 11, 1, BRUNO)]);
     renderAs("EMPLOYEE");
 
-    const popup = await screen.findByRole("alertdialog", { name: "Bruno is overdue" });
+    const popup = await screen.findByRole("region", { name: "Bruno is overdue" });
     expect(within(popup).getAllByText("Not provided")).toHaveLength(2);
     expect(within(popup).queryByRole("link")).not.toBeInTheDocument();
   });
@@ -133,7 +148,7 @@ describe("MH-205 overdue pop-up: one per hike, never repeated", () => {
     getAlerts.mockResolvedValue([alert(2, 10, 2), alert(1, 10, 1)]);
     renderAs("EMPLOYEE");
 
-    const popup = await screen.findByRole("alertdialog", { name: "Anna Alpine is overdue" });
+    const popup = await screen.findByRole("region", { name: "Anna Alpine is overdue" });
     expect(popup).toHaveTextContent("3 hours late");
     expect(badge()).toHaveAccessibleName("1 overdue hiker");
   });
@@ -143,13 +158,13 @@ describe("MH-205 overdue pop-up: one per hike, never repeated", () => {
     getAlerts.mockResolvedValue([alert(5, 11, 1, BRUNO), alert(2, 10, 2), alert(1, 10, 1)]);
     renderAs("EMPLOYEE");
     // Latest alert first: Anna's second one
-    await screen.findByRole("alertdialog", { name: "Anna Alpine is overdue" });
+    await screen.findByRole("region", { name: "Anna Alpine is overdue" });
     expect(badge()).toHaveAccessibleName("2 overdue hikers");
 
     await user.click(screen.getByRole("button", { name: "OK, I'm on it" }));
 
     expect(markRead.mock.calls.map(([id]) => id).sort()).toEqual([1, 2]);
-    expect(await screen.findByRole("alertdialog", { name: "Bruno is overdue" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Bruno is overdue" })).toBeInTheDocument();
     expect(badge()).toHaveAccessibleName("1 overdue hiker");
 
     await user.click(screen.getByRole("button", { name: "OK, I'm on it" }));
@@ -161,7 +176,7 @@ describe("MH-205 overdue pop-up: one per hike, never repeated", () => {
     const user = userEvent.setup();
     getAlerts.mockResolvedValue([alert(1, 10, 1)]);
     renderAs("EMPLOYEE");
-    await screen.findByRole("alertdialog");
+    await screen.findByRole("region");
     await user.click(screen.getByRole("button", { name: "OK, I'm on it" }));
 
     await nextPoll();
@@ -174,7 +189,7 @@ describe("MH-205 overdue pop-up: one per hike, never repeated", () => {
     const user = userEvent.setup();
     getAlerts.mockResolvedValue([alert(1, 10, 1)]);
     renderAs("EMPLOYEE");
-    await screen.findByRole("alertdialog");
+    await screen.findByRole("region");
 
     await user.click(screen.getByRole("button", { name: "Remind me later" }));
     expect(dialog()).not.toBeInTheDocument();
@@ -187,19 +202,91 @@ describe("MH-205 overdue pop-up: one per hike, never repeated", () => {
 
     getAlerts.mockResolvedValue([alert(2, 10, 2), alert(1, 10, 1)]);
     await nextPoll();
-    expect(await screen.findByRole("alertdialog")).toHaveTextContent("3 hours late");
+    expect(await screen.findByRole("region")).toHaveTextContent("3 hours late");
   });
 
   it("the badge shows the pop-ups put off with 'Remind me later' again", async () => {
     const user = userEvent.setup();
     getAlerts.mockResolvedValue([alert(1, 10, 1)]);
     renderAs("WARDEN");
-    await screen.findByRole("alertdialog");
+    await screen.findByRole("region");
     await user.click(screen.getByRole("button", { name: "Remind me later" }));
 
     await user.click(badge()!);
 
-    expect(await screen.findByRole("alertdialog", { name: "Anna Alpine is overdue" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Anna Alpine is overdue" })).toBeInTheDocument();
+  });
+});
+
+describe("MH-205 overdue pop-up: it does not block the page", () => {
+  it("sits at the top of the page, between the navbar and the content", async () => {
+    getAlerts.mockResolvedValue([alert(1, 10, 1)]);
+    renderAs("EMPLOYEE");
+
+    const banner = await screen.findByRole("region", { name: "Anna Alpine is overdue" });
+    const navbar = screen.getByRole("navigation");
+    const content = screen.getByRole("main");
+    // part of the page flow: it pushes the content down instead of covering it
+    expect(navbar.compareDocumentPosition(banner) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(banner.compareDocumentPosition(content) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(navbar).not.toContainElement(banner);
+    expect(content).not.toContainElement(banner);
+    for (const position of ["fixed", "absolute", "sticky"]) {
+      expect(banner).not.toHaveClass(position);
+    }
+  });
+
+  it("leaves the page usable while it is shown", async () => {
+    const user = userEvent.setup();
+    getAlerts.mockResolvedValue([alert(1, 10, 1)]);
+    renderAs("EMPLOYEE");
+    await screen.findByRole("region", { name: "Anna Alpine is overdue" });
+
+    await user.type(screen.getByLabelText("Notes"), "Table by the window");
+    await user.click(screen.getByRole("button", { name: "Save booking" }));
+
+    expect(screen.getByLabelText("Notes")).toHaveValue("Table by the window");
+    expect(pageButton).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("region", { name: "Anna Alpine is overdue" })).toBeInTheDocument();
+  });
+
+  it("does not take the focus from what the staff member is typing", async () => {
+    const user = userEvent.setup();
+    renderAs("EMPLOYEE");
+    await waitFor(() => expect(getAlerts).toHaveBeenCalledTimes(1));
+    await user.click(screen.getByLabelText("Notes"));
+
+    getAlerts.mockResolvedValue([alert(1, 10, 1)]);
+    await nextPoll();
+    await screen.findByRole("region", { name: "Anna Alpine is overdue" });
+
+    expect(screen.getByLabelText("Notes")).toHaveFocus();
+  });
+
+  it("is read aloud by screen readers when it appears", async () => {
+    getAlerts.mockResolvedValue([alert(1, 10, 1)]);
+    renderAs("EMPLOYEE");
+
+    const popup = await screen.findByRole("region", { name: "Anna Alpine is overdue" });
+    const live = popup.querySelector("[aria-live]");
+    expect(live).toHaveAttribute("aria-live", "assertive");
+    expect(live).toHaveTextContent("Anna Alpine is overdue");
+    // generic roles stay free for the pages: their tests look for them
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
+  it("says how many other hikers are overdue", async () => {
+    const user = userEvent.setup();
+    getAlerts.mockResolvedValue([alert(7, 12, 1, BRUNO), alert(5, 11, 1, BRUNO), alert(1, 10, 1)]);
+    renderAs("EMPLOYEE");
+
+    expect(await screen.findByRole("region", { name: /is overdue$/ })).toHaveTextContent("+2 more overdue hikers");
+    await user.click(screen.getByRole("button", { name: "OK, I'm on it" }));
+    expect(await screen.findByRole("region", { name: /is overdue$/ })).toHaveTextContent("+1 more overdue hiker");
+    await user.click(screen.getByRole("button", { name: "OK, I'm on it" }));
+    expect(await screen.findByRole("region", { name: /is overdue$/ })).not.toHaveTextContent("more overdue");
   });
 });
 
@@ -219,7 +306,7 @@ describe("MH-205 overdue pop-up: polling and errors", () => {
       vi.advanceTimersByTime(1);
     });
     expect(getAlerts).toHaveBeenCalledTimes(2);
-    expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
+    expect(await screen.findByRole("region")).toBeInTheDocument();
   });
 
   it("ignores a failed poll and shows the alerts at the next one", async () => {
@@ -230,7 +317,7 @@ describe("MH-205 overdue pop-up: polling and errors", () => {
 
     await nextPoll();
 
-    expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
+    expect(await screen.findByRole("region")).toBeInTheDocument();
   });
 
   it("keeps the pop-up open with the reason when it cannot be marked as read", async () => {
@@ -238,14 +325,14 @@ describe("MH-205 overdue pop-up: polling and errors", () => {
     getAlerts.mockResolvedValue([alert(1, 10, 1)]);
     markRead.mockRejectedValueOnce(new Error("Server unavailable"));
     renderAs("EMPLOYEE");
-    await screen.findByRole("alertdialog");
+    await screen.findByRole("region");
 
     await user.click(screen.getByRole("button", { name: "OK, I'm on it" }));
 
-    const popup = await screen.findByRole("alertdialog", { name: "Anna Alpine is overdue" });
-    expect(within(popup).getByRole("alert")).toHaveTextContent(
-      "Could not mark it as read: Server unavailable. Please try again.",
-    );
+    const popup = await screen.findByRole("region", { name: "Anna Alpine is overdue" });
+    expect(
+      within(popup).getByText("Could not mark it as read: Server unavailable. Please try again."),
+    ).toBeInTheDocument();
     expect(badge()).toHaveAccessibleName("1 overdue hiker");
 
     await user.click(screen.getByRole("button", { name: "OK, I'm on it" }));
@@ -255,7 +342,7 @@ describe("MH-205 overdue pop-up: polling and errors", () => {
   it("stops asking and hides everything at logout", async () => {
     getAlerts.mockResolvedValue([alert(1, 10, 1)]);
     const view = renderAs("EMPLOYEE");
-    await screen.findByRole("alertdialog");
+    await screen.findByRole("region");
 
     view.logout();
     await nextPoll();

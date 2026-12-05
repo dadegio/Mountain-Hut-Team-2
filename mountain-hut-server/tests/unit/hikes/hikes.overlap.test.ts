@@ -21,7 +21,7 @@ const { db, __testClient: client, __testCleanup: cleanup } =
     __testClient: Client;
     __testCleanup: () => void;
   };
-const { HikesRepository } = await import("../../../src/hikes/hikes.ts");
+const { HikeRepository } = await import("../../../src/hikes/hike-repository.ts");
 
 const base = {
   destination: "Monviso",
@@ -56,7 +56,7 @@ describe("MH-183 overlapping hikes", () => {
     ["covering it completely", "2030-06-15T07:00:00Z", "2030-06-15T18:00:00Z"],
     ["with a time-zone offset", "2030-06-15T17:30:00+02:00", "2030-06-15T19:00:00+02:00"],
   ])("finds an overlap %s", async (_case, from, to) => {
-    expect(await HikesRepository.findOverlappingHike(1, from, to)).not.toBeNull();
+    expect(await HikeRepository.findOverlappingHike(1, from, to)).not.toBeNull();
   });
 
   it.each([
@@ -64,12 +64,27 @@ describe("MH-183 overlapping hikes", () => {
     ["later the same day", "2030-06-15T17:00:00Z", "2030-06-15T19:00:00Z"],
     ["ending right when it starts", "2030-06-15T06:00:00Z", "2030-06-15T08:00:00Z"],
   ])("allows a hike %s", async (_case, from, to) => {
-    expect(await HikesRepository.findOverlappingHike(1, from, to)).toBeNull();
+    expect(await HikeRepository.findOverlappingHike(1, from, to)).toBeNull();
   });
 
   it("does not compare with another hiker's hikes", async () => {
     expect(
-      await HikesRepository.findOverlappingHike(2, "2030-06-15T10:00:00Z", "2030-06-15T12:00:00Z"),
+      await HikeRepository.findOverlappingHike(2, "2030-06-15T10:00:00Z", "2030-06-15T12:00:00Z"),
+    ).toBeNull();
+  });
+  it("does not let a cancelled hike block a new overlapping hike", async () => {
+    const [existing] = await db.select({ id: hikesTable.id }).from(hikesTable);
+    await db
+      .update(hikesTable)
+      .set({ completedAt: "2030-06-14T18:00:00.000Z" })
+      .where(eq(hikesTable.id, existing.id));
+
+    expect(
+      await HikeRepository.findOverlappingHike(
+        1,
+        "2030-06-15T10:00:00Z",
+        "2030-06-15T12:00:00Z",
+      ),
     ).toBeNull();
   });
 });
@@ -82,7 +97,7 @@ describe("overdue notification scheduling", () => {
   });
 
   it("creates five pending jobs at hourly thresholds from expected return", async () => {
-    const hike = await HikesRepository.registerHike(2, {
+    const hike = await HikeRepository.registerHike(2, {
       ...base,
       departureAt: "2030-06-15T08:00:00-03:00",
       expectedReturnAt: "2030-06-15T16:00:00-03:00",
@@ -155,7 +170,7 @@ describe("overdue notification scheduling", () => {
 
       try {
         await expect(
-          HikesRepository.registerHike(2, {
+          HikeRepository.registerHike(2, {
             ...base,
             departureAt: "2030-06-16T08:00:00Z",
             expectedReturnAt: "2030-06-16T16:00:00Z",

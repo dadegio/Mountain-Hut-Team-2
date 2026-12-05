@@ -155,7 +155,7 @@ export default function ManageMenusPage() {
               />
             </section>
             {showDishForm && (
-              <DishForm available={isMenuMockMode} onCreate={saveDish} onClose={() => setShowDishForm(false)} />
+              <DishForm onCreate={saveDish} onClose={() => setShowDishForm(false)} />
             )}
           </div>
         </div>

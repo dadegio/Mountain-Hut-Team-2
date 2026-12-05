@@ -1,42 +1,18 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAuth } from "../../auth/hooks/useAuth.ts";
-import ConfirmDialog from "../../shared/components/ConfirmDialog.tsx";
 import { getOverdueNotifications, markOverdueNotificationRead } from "../api/overdue-api.ts";
 import type { OverdueHikeAlert, OverdueNotification } from "../types/overdue.ts";
-import { groupByHike, hoursLate } from "./group-alerts.ts";
+import { groupByHike } from "./group-alerts.ts";
 import { OverdueAlertsContext } from "./overdue-alerts-context.ts";
 
 export const POLL_INTERVAL_MS = 30 * 1000;
 const STAFF = ["EMPLOYEE", "WARDEN"];
 
-function formatDateTime(iso: string): string {
-  return new Date(iso).toLocaleString("en-GB", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
-function hikerName(alert: OverdueHikeAlert): string {
-  const { name, surname } = alert.latest.hike.hiker;
-  return [name, surname].filter(Boolean).join(" ");
-}
-
-function PhoneLink({ phone }: { phone: string | null }) {
-  if (!phone) return <span className="text-stone-500">Not provided</span>;
-  return (
-    <a href={`tel:${phone}`} className="font-semibold text-green-700 underline">
-      {phone}
-    </a>
-  );
-}
-
 /**
  * MH-205: asks the server for overdue alerts while a staff member is logged in
- * (at login and then every POLL_INTERVAL_MS) and shows one pop-up per hike.
- * "OK, I'm on it" marks the alerts as read for the whole staff, so the pop-up
+ * (at login and then every POLL_INTERVAL_MS), one alert per hike. The alert is
+ * shown by OverdueAlertBanner and the count by the navbar badge.
+ * "OK, I'm on it" marks the alerts as read for the whole staff, so the alert
  * does not come back; "Remind me later" hides it until a newer alert arrives.
  */
 export default function OverdueAlertsProvider({ children }: { children: ReactNode }) {
@@ -92,51 +68,25 @@ export default function OverdueAlertsProvider({ children }: { children: ReactNod
   }
 
   const value = useMemo(
-    () => ({ count: alerts.length, showAll: () => setSnoozed(new Set()) }),
-    [alerts.length],
+    () => ({
+      count: alerts.length,
+      showAll: () => setSnoozed(new Set()),
+      banner: current
+        ? {
+            alert: current,
+            others: alerts.length - 1,
+            error,
+            acknowledge: () => void acknowledge(current),
+            snooze: () => snooze(current),
+          }
+        : null,
+    }),
+    [alerts, current, error],
   );
 
   return (
     <OverdueAlertsContext.Provider value={value}>
       {children}
-      {current && (
-        <ConfirmDialog
-          // A new dialog for each hike, so that the focus goes to its buttons
-          key={current.hikeId}
-          open
-          icon="warning"
-          title={`${hikerName(current)} is overdue`}
-          message={
-            <div className="space-y-3 text-left">
-              <p className="font-semibold text-red-700">
-                {hoursLate(current.latest.sequenceNumber)} hours late · expected back{" "}
-                {formatDateTime(current.latest.hike.expectedReturnAt)}
-              </p>
-              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-                <dt className="text-stone-500">Destination</dt>
-                <dd>{current.latest.hike.destination}</dd>
-                <dt className="text-stone-500">Hiker phone</dt>
-                <dd>
-                  <PhoneLink phone={current.latest.hike.hiker.phoneNumber} />
-                </dd>
-                <dt className="text-stone-500">Emergency contact</dt>
-                <dd>
-                  <PhoneLink phone={current.latest.hike.emergencyContactPhone} />
-                </dd>
-              </dl>
-              {error && (
-                <p role="alert" className="text-sm text-red-700">
-                  Could not mark it as read: {error}. Please try again.
-                </p>
-              )}
-            </div>
-          }
-          confirmLabel="OK, I'm on it"
-          cancelLabel="Remind me later"
-          onConfirm={() => void acknowledge(current)}
-          onCancel={() => snooze(current)}
-        />
-      )}
     </OverdueAlertsContext.Provider>
   );
 }
