@@ -45,23 +45,36 @@ describe("slots-api", () => {
     );
   });
 
-  it("getSlots fetches GET /api/v1/slots?date=...", async () => {
+  it("getSlots fetches GET /api/v1/slots with from and to range", async () => {
     const fetchMock = vi.fn().mockResolvedValue(fakeResponse(200, []));
     vi.stubGlobal("fetch", fetchMock);
 
     expect(await getSlots("2026-12-01")).toEqual([]);
-    expect(fetchMock.mock.calls[0][0]).toBe("/api/v1/slots?date=2026-12-01");
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "/api/v1/slots?from=2026-12-01&to=2026-12-01",
+    );
   });
 
   it("createSlot posts to /api/v1/slots", async () => {
-    const payload = { date: "2026-12-01", from: "12:00", to: "14:00", tableIds: [1], menuIds: [1] };
-    const fetchMock = vi.fn().mockResolvedValue(fakeResponse(201, { id: 1, ...payload }));
+    const payload = {
+      date: "2026-12-01",
+      from: "12:00",
+      to: "14:00",
+      tableIds: [1],
+      menuIds: [1],
+    };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(fakeResponse(201, { id: 1, ...payload }));
     vi.stubGlobal("fetch", fetchMock);
 
     await createSlot(payload);
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/v1/slots",
-      expect.objectContaining({ method: "POST", body: JSON.stringify(payload) }),
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
     );
   });
 });

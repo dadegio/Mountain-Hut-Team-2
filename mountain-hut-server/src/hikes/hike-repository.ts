@@ -1,14 +1,26 @@
-import { and, asc, desc, eq, gt, isNull, lt } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  isNull,
+  lte,
+  lt,
+  gt,
+  type SQL,
+} from "drizzle-orm";
+
 import { db } from "#src/db/database";
 import {
   hikesTable,
   scheduledNotificationsTable,
   usersTable,
 } from "#src/db/schema";
-import type { RegisterHikeInput } from "#src/hikes/hike-schema";
+import type { RegisterHikeInput, StaffHikeQuery } from "#src/hikes/hike-schema";
 import { buildOverdueNotificationJobs } from "#src/hikes/overdue-notifications";
 
-export class HikesRepository {
+export class HikeRepository {
   /** Only the authenticated user's id may be used; never trust a client userId. */
   static async registerHike(userId: number, input: RegisterHikeInput) {
     return db.transaction(async (tx) => {
@@ -73,7 +85,7 @@ export class HikesRepository {
   }
 
   /** Staff-only: priority by expected return time, so overdue hikes appear first. */
-  static async listRegisteredHikes() {
+  static async listStaffHikes(filter?: SQL) {
     const rows = await db
       .select({
         id: hikesTable.id,
@@ -85,12 +97,14 @@ export class HikesRepository {
         intermediatePoints: hikesTable.intermediatePoints,
         emergencyContactPhone: hikesTable.emergencyContactPhone,
         createdAt: hikesTable.createdAt,
+        completedAt: hikesTable.completedAt,
         hikerName: usersTable.name,
         hikerSurname: usersTable.surname,
         hikerPhoneNumber: usersTable.phoneNumber,
       })
       .from(hikesTable)
       .innerJoin(usersTable, eq(hikesTable.userId, usersTable.id))
+      .where(filter)
       .orderBy(asc(hikesTable.expectedReturnAt), asc(hikesTable.id));
 
     return rows.map(
@@ -103,5 +117,36 @@ export class HikesRepository {
         },
       }),
     );
+  }
+
+  /** All hikes by default; optional inclusive overlap and actual active-status filters. */
+  static async listRegisteredHikes(
+    filters: StaffHikeQuery = {},
+    now: Date = new Date(),
+  ) {
+    const conditions: SQL[] = [];
+    if (filters.departureAt !== undefined) {
+      conditions.push(
+        lte(
+          hikesTable.departureAt,
+          new Date(filters.departureAt).toISOString(),
+        ),
+      );
+    }
+    if (filters.expectedReturnAt !== undefined) {
+      conditions.push(
+        gte(
+          hikesTable.expectedReturnAt,
+          new Date(filters.expectedReturnAt).toISOString(),
+        ),
+      );
+    }
+    if (filters.status === "active") {
+      conditions.push(
+        lte(hikesTable.departureAt, now.toISOString()),
+        isNull(hikesTable.completedAt),
+      );
+    }
+    return HikeRepository.listStaffHikes(and(...conditions));
   }
 }

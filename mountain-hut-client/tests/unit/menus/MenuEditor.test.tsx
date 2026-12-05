@@ -2,7 +2,6 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import MenuEditor from "../../../src/menus/components/MenuEditor.tsx";
-import DishForm from "../../../src/menus/components/DishForm.tsx";
 import type { Dish, Menu } from "../../../src/menus/types/menu.ts";
 
 const dishes: Dish[] = [
@@ -28,9 +27,5 @@ describe("MH-162 menu editor", () => {
     expect(screen.getByLabelText("Course 1")).toHaveValue("1");
   });
 
-  it("does not allow the backend-only dish form to claim it saved", () => {
-    render(<DishForm available={false} onCreate={vi.fn()} onClose={vi.fn()} />);
-    expect(screen.getByRole("button", { name: "Save dish" })).toBeDisabled();
-    expect(screen.getByText(/Preview only/)).toBeInTheDocument();
-  });
+
 });

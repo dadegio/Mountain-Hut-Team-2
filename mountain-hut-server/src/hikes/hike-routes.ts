@@ -10,8 +10,9 @@ import {
   overdueNotificationReadSchema,
   overdueNotificationSchema,
   registerHikeSchema,
+  staffHikeQuerySchema,
 } from "#src/hikes/hike-schema";
-import { HikesRepository } from "#src/hikes/hikes";
+import { HikeRepository } from "#src/hikes/hike-repository";
 import { completeHike, withOutcome } from "#src/hikes/hike-completion";
 import { OverdueNotificationRepository } from "#src/hikes/overdue-notification-repository";
 
@@ -26,13 +27,14 @@ export const hikeRoutes: FastifyPluginAsync = async (server) => {
         tags: ["Hikes"],
         summary: "List hikes for hut staff",
         description:
-          "Roles: `EMPLOYEE`, `WARDEN`. Ordered by expected return; includes hiker contact details.",
+          "Roles: `EMPLOYEE`, `WARDEN`. Without filters returns all hikes. Optional departureAt (latest departure) and expectedReturnAt (earliest expected return) are inclusive overlap bounds. status=active includes started, uncompleted hikes, even overdue. Ordered by expected return time, then hike ID; includes hiker contact details.",
+        querystring: staffHikeQuerySchema,
       },
     },
-    async (_request, reply) => {
+    async (request, reply) => {
       return reply
         .status(StatusCodes.OK)
-        .send(await HikesRepository.listRegisteredHikes());
+        .send(await HikeRepository.listRegisteredHikes(request.query));
     },
   );
 
@@ -49,7 +51,7 @@ export const hikeRoutes: FastifyPluginAsync = async (server) => {
       },
     },
     async (request, reply) => {
-      const hikes = await HikesRepository.listMyHikes(request.user!.id);
+      const hikes = await HikeRepository.listMyHikes(request.user!.id);
       return reply.status(StatusCodes.OK).send(hikes.map(withOutcome));
     },
   );
@@ -76,7 +78,7 @@ export const hikeRoutes: FastifyPluginAsync = async (server) => {
       }
 
       // MH-183: a hiker cannot be on two hikes at the same time
-      const overlapping = await HikesRepository.findOverlappingHike(
+      const overlapping = await HikeRepository.findOverlappingHike(
         request.user!.id,
         request.body.departureAt,
         request.body.expectedReturnAt,
@@ -87,7 +89,7 @@ export const hikeRoutes: FastifyPluginAsync = async (server) => {
           .send({ error: "You already have a hike registered at this time" });
       }
 
-      const hike = await HikesRepository.registerHike(
+      const hike = await HikeRepository.registerHike(
         request.user!.id,
         request.body,
       );
