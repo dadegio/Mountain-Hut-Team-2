@@ -8,11 +8,14 @@ import { isSlotChangeAllowed } from "../rules/booking-rules.ts";
 import RequirementsFields from "./RequirementsFields";
 import Icon from "../../shared/components/Icon.tsx";
 import type { SlotAvailability } from "../types/availability.ts";
-import type { ChangeBookingRequest, MyBooking } from "../types/booking.ts";
+import {
+  MAX_PARTY_SIZE,
+  type ChangeBookingRequest,
+  type MyBooking,
+} from "../types/booking.ts";
 
-const MAX_PARTY_SIZE = 20; // same limit as the booking page
-
-const sectionLabel = "mb-3 flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-green-700";
+const sectionLabel =
+  "mb-3 flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-green-700";
 
 // Decorative only: afternoon slots and later get a moon, earlier ones a sun
 const isEvening = (from: string) => Number(from.slice(0, 2)) >= 16;
@@ -31,10 +34,14 @@ function fromDateString(s: string): Date {
 function changeErrorMessage(err: unknown): string {
   if (err instanceof ApiError) {
     switch (err.status) {
-      case 401: return "Your session has ended. Please log in again.";
-      case 404: return "This booking or slot no longer exists. Please refresh the page.";
-      case 409: return err.message; // window expired, no seats, already booked that slot…
-      case 400: return "Some details are invalid. Please check your changes.";
+      case 401:
+        return "Your session has ended. Please log in again.";
+      case 404:
+        return "This booking or slot no longer exists. Please refresh the page.";
+      case 409:
+        return err.message; // window expired, no seats, already booked that slot…
+      case 400:
+        return "Some details are invalid. Please check your changes.";
     }
   }
   return "Something went wrong. Please try again.";
@@ -52,12 +59,18 @@ interface ChangeBookingPanelProps {
   onChanged: () => void;
 }
 
-export default function ChangeBookingPanel({ booking, onCancel, onChanged }: ChangeBookingPanelProps) {
+export default function ChangeBookingPanel({
+  booking,
+  onCancel,
+  onChanged,
+}: ChangeBookingPanelProps) {
   const initialDescription = booking.description ?? "";
   const [date, setDate] = useState(booking.date);
   const [partySize, setPartySize] = useState(booking.partySize);
   const [slotId, setSlotId] = useState(booking.slotId);
-  const [hasRequirements, setHasRequirements] = useState(Boolean(initialDescription.trim()));
+  const [hasRequirements, setHasRequirements] = useState(
+    Boolean(initialDescription.trim()),
+  );
   const [description, setDescription] = useState(initialDescription);
   const [loaded, setLoaded] = useState<LoadedAvailability | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -79,15 +92,16 @@ export default function ChangeBookingPanel({ booking, onCancel, onChanged }: Cha
         const now = Date.now();
         // bookable slots, plus the booking's own slot:
         // availability counts our own seats as taken, the PATCH does not
-         const usable = data.slots.filter(
-            (s) =>
+        const usable = data.slots.filter(
+          (s) =>
             isSlotChangeAllowed(date, s.from, now) &&
             (s.slotId === booking.slotId || s.available),
         );
         setLoaded({ key: requestKey, slots: usable, error: null });
-        })
+      })
       .catch((err: Error) => {
-        if (!ignore) setLoaded({ key: requestKey, slots: [], error: err.message });
+        if (!ignore)
+          setLoaded({ key: requestKey, slots: [], error: err.message });
       });
 
     return () => {
@@ -100,7 +114,11 @@ export default function ChangeBookingPanel({ booking, onCancel, onChanged }: Cha
 
   const slots = [...(current?.slots ?? [])];
 
-  if (date === booking.date && isSlotChangeAllowed(booking.date, booking.from) && !slots.some((s) => s.slotId === booking.slotId)) {
+  if (
+    date === booking.date &&
+    isSlotChangeAllowed(booking.date, booking.from) &&
+    !slots.some((s) => s.slotId === booking.slotId)
+  ) {
     slots.unshift({
       slotId: booking.slotId,
       from: booking.from,
@@ -125,12 +143,15 @@ export default function ChangeBookingPanel({ booking, onCancel, onChanged }: Cha
   }
 
   async function handleSave() {
-    if (!validParty) return setError(`Party size must be between 1 and ${MAX_PARTY_SIZE}.`);
+    if (!validParty)
+      return setError(`Party size must be between 1 and ${MAX_PARTY_SIZE}.`);
     if (!slotId) return setError("Please choose a time slot.");
 
     const target = slots.find((s) => s.slotId === slotId);
     if (!isSlotChangeAllowed(booking.date, booking.from)) {
-      return setError("Changes require at least 48 hours before the original slot.");
+      return setError(
+        "Changes require at least 48 hours before the original slot.",
+      );
     }
     if (!target || !isSlotChangeAllowed(date, target.from)) {
       return setError("Choose a slot at least 48 hours in the future.");
@@ -140,10 +161,15 @@ export default function ChangeBookingPanel({ booking, onCancel, onChanged }: Cha
     const changes: ChangeBookingRequest = {};
     if (slotId !== booking.slotId) changes.slotId = slotId;
     if (partySize !== booking.partySize) changes.partySize = partySize;
-    const originalDescription = booking.description?.trim() ? booking.description.trim() : null;
-    const nextDescription = hasRequirements && description.trim() ? description.trim() : null;
-    if (nextDescription !== originalDescription) changes.description = nextDescription;
-    if (Object.keys(changes).length === 0) return setError("You haven't changed anything yet.");
+    const originalDescription = booking.description?.trim()
+      ? booking.description.trim()
+      : null;
+    const nextDescription =
+      hasRequirements && description.trim() ? description.trim() : null;
+    if (nextDescription !== originalDescription)
+      changes.description = nextDescription;
+    if (Object.keys(changes).length === 0)
+      return setError("You haven't changed anything yet.");
 
     setError(null);
     setSaving(true);
@@ -170,23 +196,20 @@ export default function ChangeBookingPanel({ booking, onCancel, onChanged }: Cha
             New date
           </p>
           <div className="booking-calendar flex justify-center rounded-2xl border border-stone-200 bg-white p-3">
-          <DayPicker
-            mode="single"
-            selected={fromDateString(date)}
-            onSelect={handleDateChange}
-            disabled={{ before: new Date() }}
-            defaultMonth={fromDateString(booking.date)}
-            weekStartsOn={1}
-          />
+            <DayPicker
+              mode="single"
+              selected={fromDateString(date)}
+              onSelect={handleDateChange}
+              disabled={{ before: new Date() }}
+              defaultMonth={fromDateString(booking.date)}
+              weekStartsOn={1}
+            />
           </div>
         </div>
 
         <div className="flex flex-col gap-6">
           <div>
-            <label
-              htmlFor={`partySize-${booking.id}`}
-              className={sectionLabel}
-            >
+            <label htmlFor={`partySize-${booking.id}`} className={sectionLabel}>
               <Icon name="users" className="w-5 h-5" />
               Party size
             </label>
@@ -210,7 +233,10 @@ export default function ChangeBookingPanel({ booking, onCancel, onChanged }: Cha
             {slotsLoading && (
               <div className="grid grid-cols-2 gap-3">
                 {[0, 1].map((i) => (
-                  <div key={i} className="h-20 rounded-xl bg-stone-200 animate-pulse" />
+                  <div
+                    key={i}
+                    className="h-20 rounded-xl bg-stone-200 animate-pulse"
+                  />
                 ))}
               </div>
             )}
@@ -229,7 +255,11 @@ export default function ChangeBookingPanel({ booking, onCancel, onChanged }: Cha
             )}
 
             {!slotsLoading && slots.length > 0 && (
-              <div role="group" aria-label="Time slot" className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <div
+                role="group"
+                aria-label="Time slot"
+                className="grid grid-cols-2 sm:grid-cols-3 gap-3"
+              >
                 {slots.map((s) => {
                   const selected = slotId === s.slotId;
                   const isCurrent = s.slotId === booking.slotId;
@@ -250,9 +280,15 @@ export default function ChangeBookingPanel({ booking, onCancel, onChanged }: Cha
                         name={evening ? "moon" : "sun"}
                         className={`w-6 h-6 ${selected ? "text-white" : evening ? "text-indigo-500" : "text-amber-500"}`}
                       />
-                      <span className="text-lg font-semibold">{s.from}–{s.to}</span>
-                      <span className={`text-sm ${selected ? "text-green-100" : "text-stone-500"}`}>
-                        {isCurrent ? "current slot" : `${s.availableSeats} seats free`}
+                      <span className="text-lg font-semibold">
+                        {s.from}–{s.to}
+                      </span>
+                      <span
+                        className={`text-sm ${selected ? "text-green-100" : "text-stone-500"}`}
+                      >
+                        {isCurrent
+                          ? "current slot"
+                          : `${s.availableSeats} seats free`}
                       </span>
                     </button>
                   );
@@ -278,7 +314,10 @@ export default function ChangeBookingPanel({ booking, onCancel, onChanged }: Cha
       </div>
 
       {error && (
-        <div role="alert" className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
+        <div
+          role="alert"
+          className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
+        >
           <Icon name="warning" className="w-5 h-5" />
           {error}
         </div>

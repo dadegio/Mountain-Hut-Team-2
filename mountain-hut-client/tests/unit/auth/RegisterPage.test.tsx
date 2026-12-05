@@ -43,7 +43,13 @@ describe("RegisterPage", () => {
 
   it("redirects logged-in users to /", () => {
     vi.mocked(useAuth).mockReturnValue({
-      user: { id: 1, name: "Mario", surname: "Rossi", email: "m@r.it", type: "HIKER" },
+      user: {
+        id: 1,
+        name: "Mario",
+        surname: "Rossi",
+        email: "m@r.it",
+        type: "HIKER",
+      },
       loading: false,
       login: loginMock,
       logout: vi.fn(),
@@ -58,7 +64,9 @@ describe("RegisterPage", () => {
     renderRegister();
 
     await user.click(screen.getByRole("button", { name: /Create account/i }));
-    expect(screen.getByRole("alert")).toHaveTextContent("Please fill in all fields.");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Please fill in all required fields.",
+    );
 
     await user.type(screen.getByLabelText(/^Name/i), "Mario");
     await user.type(screen.getByLabelText(/Surname/i), "Rossi");
@@ -67,12 +75,16 @@ describe("RegisterPage", () => {
     await user.type(screen.getByLabelText(/^Password/i), "short");
     await user.type(screen.getByLabelText(/Confirm/i), "short");
     await user.click(screen.getByRole("button", { name: /Create account/i }));
-    expect(screen.getByRole("alert")).toHaveTextContent("Password must be at least 8 characters.");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Password must be at least 8 characters.",
+    );
 
     await user.clear(screen.getByLabelText(/^Password/i));
     await user.type(screen.getByLabelText(/^Password/i), "Password123!");
     await user.click(screen.getByRole("button", { name: /Create account/i }));
-    expect(screen.getByRole("alert")).toHaveTextContent("Passwords do not match.");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Passwords do not match.",
+    );
   });
 
   it("registers, logs in, and navigates to /booking", async () => {
@@ -104,7 +116,10 @@ describe("RegisterPage", () => {
 
     await waitFor(() => {
       expect(register).toHaveBeenCalledTimes(1);
-      expect(loginMock).toHaveBeenCalledWith("mario@example.com", "Password123!");
+      expect(loginMock).toHaveBeenCalledWith(
+        "mario@example.com",
+        "Password123!",
+      );
       expect(screen.getByText("Booking Page")).toBeInTheDocument();
     });
   });
@@ -126,9 +141,17 @@ describe("RegisterPage", () => {
     await user.type(screen.getByLabelText(/Confirm/i), "Password123!");
 
     await user.click(screen.getByRole("button", { name: /Create account/i }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Some fields are invalid.");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Some fields are invalid.",
+    );
 
+    // user needs to retype password if something goes wrong.
+    await user.type(screen.getByLabelText(/^Password/i), "Password123!");
+    await user.type(screen.getByLabelText(/Confirm/i), "Password123!");
     await user.click(screen.getByRole("button", { name: /Create account/i }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong. Please try again.");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Something went wrong. Please try again.",
+    );
   });
 });

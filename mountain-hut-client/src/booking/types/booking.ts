@@ -1,5 +1,9 @@
 // --- shared ---
 
+// Same limit as the backend
+export const MAX_PARTY_SIZE = 20;
+export const BOOKING_DEADLINE_MS = 2 * 60 * 60 * 1000; // 2h before slot start
+
 export interface Reservation {
   reservationId: number;
   tableId: number;

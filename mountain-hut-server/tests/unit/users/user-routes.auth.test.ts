@@ -79,6 +79,8 @@ describe("userRoutes authentication and authorization", () => {
       phoneNumber: "123456789",
       passwordHash: "hash",
       type: "HIKER",
+      notes: null,
+      emergencyContact: null,
     });
 
     const app = await createTestApp({
@@ -113,6 +115,8 @@ describe("userRoutes authentication and authorization", () => {
       phoneNumber: "123456789",
       passwordHash: "hash",
       type: "HIKER",
+      notes: null,
+      emergencyContact: null,
     });
 
     const app = await createTestApp({

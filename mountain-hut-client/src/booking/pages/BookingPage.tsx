@@ -15,10 +15,11 @@ import {
   saveBookingDraft,
 } from "../storage/booking-draft.ts";
 import type { SlotAvailability } from "../types/availability.ts";
-import type { BookingResult } from "../types/booking.ts";
-
-const MAX_PARTY_SIZE = 20; // TODO: confirm with PO (backend allows up to 1000)
-const BOOKING_DEADLINE_MS = 2 * 60 * 60 * 1000; // 2h before slot start
+import {
+  BOOKING_DEADLINE_MS,
+  MAX_PARTY_SIZE,
+  type BookingResult,
+} from "../types/booking.ts";
 
 const primaryButton =
   "w-full inline-flex items-center justify-center gap-2 px-7 py-3 text-base font-semibold text-white bg-green-600 hover:bg-green-500 active:bg-green-700 rounded-xl shadow-lg transition-all hover:shadow-xl active:scale-[0.99] disabled:opacity-50 cursor-pointer";
@@ -59,11 +60,16 @@ function isTooLate(date: string, from: string): boolean {
 function bookingErrorMessage(err: unknown): string {
   if (err instanceof ApiError) {
     switch (err.status) {
-      case 401: return "Please log in to book a table.";
-      case 403: return "Only hikers can book a table.";
-      case 404: return "This slot no longer exists. Please refresh and try again.";
-      case 409: return err.message; // no seats / deadline passed / already booked
-      case 400: return "Some booking details are invalid. Please check the form.";
+      case 401:
+        return "Please log in to book a table.";
+      case 403:
+        return "Only hikers can book a table.";
+      case 404:
+        return "This slot no longer exists. Please refresh and try again.";
+      case 409:
+        return err.message; // no seats / deadline passed / already booked
+      case 400:
+        return "Some booking details are invalid. Please check the form.";
     }
   }
   return "Something went wrong. Please try again.";
@@ -76,8 +82,17 @@ interface LoadedAvailability {
   error: string | null;
 }
 
-function SectionLabel({ children, htmlFor, icon }: { children: string; htmlFor?: string; icon: IconName }) {
-  const className = "flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-green-700 mb-3";
+function SectionLabel({
+  children,
+  htmlFor,
+  icon,
+}: {
+  children: string;
+  htmlFor?: string;
+  icon: IconName;
+}) {
+  const className =
+    "flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-green-700 mb-3";
   const content = (
     <>
       <Icon name={icon} className="w-5 h-5" />
@@ -85,7 +100,9 @@ function SectionLabel({ children, htmlFor, icon }: { children: string; htmlFor?:
     </>
   );
   return htmlFor ? (
-    <label htmlFor={htmlFor} className={className}>{content}</label>
+    <label htmlFor={htmlFor} className={className}>
+      {content}
+    </label>
   ) : (
     <p className={className}>{content}</p>
   );
@@ -112,7 +129,11 @@ export default function BookingPage() {
   });
   const [partySize, setPartySize] = useState<number>(() => {
     const draft = loadBookingDraft();
-    if (draft?.partySize && draft.partySize >= 1 && draft.partySize <= MAX_PARTY_SIZE) {
+    if (
+      draft?.partySize &&
+      draft.partySize >= 1 &&
+      draft.partySize <= MAX_PARTY_SIZE
+    ) {
       return draft.partySize;
     }
     return 2;
@@ -170,10 +191,12 @@ export default function BookingPage() {
 
     getAvailability(date, partySize)
       .then((data) => {
-        if (!ignore) setLoaded({ key: requestKey, slots: data.slots, error: null });
+        if (!ignore)
+          setLoaded({ key: requestKey, slots: data.slots, error: null });
       })
       .catch((err: Error) => {
-        if (!ignore) setLoaded({ key: requestKey, slots: [], error: err.message });
+        if (!ignore)
+          setLoaded({ key: requestKey, slots: [], error: err.message });
       });
 
     return () => {
@@ -186,7 +209,9 @@ export default function BookingPage() {
   const slotsLoading = key !== null && current === null;
   const slots = current?.slots ?? [];
   const slotsError = current?.error ?? null;
-  const bookableSlots = slots.filter((s) => s.available && !isTooLate(date, s.from));
+  const bookableSlots = slots.filter(
+    (s) => s.available && !isTooLate(date, s.from),
+  );
   const selectedSlot = bookableSlots.find((s) => String(s.slotId) === slotId);
 
   function handleDateChange(d: Date | undefined) {
@@ -212,8 +237,12 @@ export default function BookingPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
 
-    if (!date || date < today()) return setFormError("Please choose today or a future date.");
-    if (!validParty) return setFormError(`Party size must be between 1 and ${MAX_PARTY_SIZE}.`);
+    if (!date || date < today())
+      return setFormError("Please choose today or a future date.");
+    if (!validParty)
+      return setFormError(
+        `Party size must be between 1 and ${MAX_PARTY_SIZE}.`,
+      );
     if (!slotId) return setFormError("Please choose a time slot.");
 
     setFormError(null);
@@ -247,7 +276,10 @@ export default function BookingPage() {
         <div className="space-y-6">
           <div className="flex justify-center">
             <div className="relative w-20 h-20 rounded-full bg-green-100 flex items-center justify-center animate-pop-in">
-              <span className="absolute inset-0 rounded-full bg-green-200 animate-ping opacity-40" aria-hidden="true" />
+              <span
+                className="absolute inset-0 rounded-full bg-green-200 animate-ping opacity-40"
+                aria-hidden="true"
+              />
               <svg
                 aria-hidden="true"
                 viewBox="0 0 24 24"
@@ -265,30 +297,52 @@ export default function BookingPage() {
 
           <dl className="divide-y divide-stone-200 rounded-xl border border-stone-200 bg-stone-50/60 text-base animate-fade-up">
             <div className="flex justify-between px-4 py-2.5">
-              <dt className="flex items-center gap-2 text-stone-500"><Icon name="calendar" className="w-5 h-5" />Date</dt>
-              <dd className="font-medium text-stone-900 text-right">{formatLongDate(date)}</dd>
+              <dt className="flex items-center gap-2 text-stone-500">
+                <Icon name="calendar" className="w-5 h-5" />
+                Date
+              </dt>
+              <dd className="font-medium text-stone-900 text-right">
+                {formatLongDate(date)}
+              </dd>
             </div>
             {slot && (
               <div className="flex justify-between px-4 py-2.5">
-                <dt className="flex items-center gap-2 text-stone-500"><Icon name="clock" className="w-5 h-5" />Time</dt>
-                <dd className="font-medium text-stone-900">{slot.from}–{slot.to}</dd>
+                <dt className="flex items-center gap-2 text-stone-500">
+                  <Icon name="clock" className="w-5 h-5" />
+                  Time
+                </dt>
+                <dd className="font-medium text-stone-900">
+                  {slot.from}–{slot.to}
+                </dd>
               </div>
             )}
             <div className="flex justify-between px-4 py-2.5">
-              <dt className="flex items-center gap-2 text-stone-500"><Icon name="users" className="w-5 h-5" />Party</dt>
+              <dt className="flex items-center gap-2 text-stone-500">
+                <Icon name="users" className="w-5 h-5" />
+                Party
+              </dt>
               <dd className="font-medium text-stone-900">
-                {result.partySize} {result.partySize === 1 ? "person" : "people"}
+                {result.partySize}{" "}
+                {result.partySize === 1 ? "person" : "people"}
               </dd>
             </div>
             <div className="flex justify-between px-4 py-2.5">
-              <dt className="flex items-center gap-2 text-stone-500"><Icon name="tables" className="w-5 h-5" />Table{result.reservations.length > 1 ? "s" : ""}</dt>
+              <dt className="flex items-center gap-2 text-stone-500">
+                <Icon name="tables" className="w-5 h-5" />
+                Table{result.reservations.length > 1 ? "s" : ""}
+              </dt>
               <dd className="font-medium text-stone-900">
-                {result.reservations.map((r) => `${tableCode(r.tableId)} (${r.seats})`).join(", ")}
+                {result.reservations
+                  .map((r) => `${tableCode(r.tableId)} (${r.seats})`)
+                  .join(", ")}
               </dd>
             </div>
             {result.allergens && result.allergens.length > 0 && (
               <div className="flex justify-between gap-4 px-4 py-2.5">
-                <dt className="flex items-center gap-2 text-stone-500"><Icon name="warning" className="w-5 h-5" />Allergens</dt>
+                <dt className="flex items-center gap-2 text-stone-500">
+                  <Icon name="warning" className="w-5 h-5" />
+                  Allergens
+                </dt>
                 <dd className="font-medium text-stone-900 text-right">
                   {result.allergens.map((a) => a.name).join(", ")}
                 </dd>
@@ -296,8 +350,13 @@ export default function BookingPage() {
             )}
             {result.description && (
               <div className="flex justify-between gap-4 px-4 py-2.5">
-                <dt className="flex items-center gap-2 text-stone-500"><Icon name="info" className="w-5 h-5" />Notes</dt>
-                <dd className="font-medium text-stone-900 text-right">{result.description}</dd>
+                <dt className="flex items-center gap-2 text-stone-500">
+                  <Icon name="info" className="w-5 h-5" />
+                  Notes
+                </dt>
+                <dd className="font-medium text-stone-900 text-right">
+                  {result.description}
+                </dd>
               </div>
             )}
           </dl>
@@ -307,7 +366,11 @@ export default function BookingPage() {
               <Icon name="book" className="w-5 h-5" />
               My bookings
             </Link>
-            <button type="button" onClick={startNewBooking} className={secondaryButton}>
+            <button
+              type="button"
+              onClick={startNewBooking}
+              className={secondaryButton}
+            >
               <Icon name="plus" className="w-5 h-5" />
               Make another booking
             </button>
@@ -325,30 +388,38 @@ export default function BookingPage() {
       title="Book a table"
       subtitle="Pick a date and your party size, then choose an available time slot."
     >
-      <form onSubmit={handleSubmit} noValidate className="grid gap-8 md:grid-cols-[auto_1fr] md:gap-10">
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        className="grid gap-8 md:grid-cols-[auto_1fr] md:gap-10"
+      >
         {/* Left: calendar */}
         <div className="md:border-r md:border-stone-200 md:pr-10">
           <SectionLabel icon="calendar">Date</SectionLabel>
           <div className="booking-calendar flex justify-center rounded-2xl border border-stone-200 bg-stone-50/60 p-3">
-          <DayPicker
-            mode="single"
-            selected={date ? fromDateString(date) : undefined}
-            onSelect={handleDateChange}
-            disabled={{ before: new Date() }}
-            weekStartsOn={1}
-          />
+            <DayPicker
+              mode="single"
+              selected={date ? fromDateString(date) : undefined}
+              onSelect={handleDateChange}
+              disabled={{ before: new Date() }}
+              weekStartsOn={1}
+            />
           </div>
         </div>
 
         {/* Right: party size, slots, requirements, summary, submit */}
         <div className="flex flex-col gap-7">
           <div>
-            <SectionLabel htmlFor="partySize" icon="users">Party size</SectionLabel>
+            <SectionLabel htmlFor="partySize" icon="users">
+              Party size
+            </SectionLabel>
             <div className="flex items-stretch h-14 rounded-xl border border-stone-300 bg-white shadow-xs overflow-hidden focus-within:border-green-600 focus-within:ring-2 focus-within:ring-green-600/30">
               <button
                 type="button"
                 aria-label="Decrease party size"
-                onClick={() => handlePartySizeChange(Math.max(1, partySize - 1))}
+                onClick={() =>
+                  handlePartySizeChange(Math.max(1, partySize - 1))
+                }
                 disabled={partySize <= 1}
                 className="px-5 text-2xl text-stone-600 transition-colors hover:bg-green-50 hover:text-green-800 disabled:opacity-40 disabled:hover:bg-transparent cursor-pointer"
               >
@@ -364,7 +435,9 @@ export default function BookingPage() {
                   min={1}
                   max={MAX_PARTY_SIZE}
                   value={partySize === 0 ? "" : partySize}
-                  onChange={(e) => handlePartySizeChange(Number(e.target.value))}
+                  onChange={(e) =>
+                    handlePartySizeChange(Number(e.target.value))
+                  }
                   aria-invalid={!validParty}
                   aria-describedby={!validParty ? "partySize-error" : undefined}
                   className="w-full h-full py-2.5 pl-12 pr-3 text-xl font-semibold text-stone-900 bg-transparent focus:outline-hidden [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
@@ -373,14 +446,16 @@ export default function BookingPage() {
               <button
                 type="button"
                 aria-label="Increase party size"
-                onClick={() => handlePartySizeChange(Math.min(MAX_PARTY_SIZE, partySize + 1))}
+                onClick={() =>
+                  handlePartySizeChange(Math.min(MAX_PARTY_SIZE, partySize + 1))
+                }
                 disabled={partySize >= MAX_PARTY_SIZE}
                 className="px-5 text-2xl text-stone-600 transition-colors hover:bg-green-50 hover:text-green-800 disabled:opacity-40 disabled:hover:bg-transparent cursor-pointer"
               >
                 +
               </button>
             </div>
-                        {!validParty && (
+            {!validParty && (
               <p
                 id="partySize-error"
                 role="alert"
@@ -396,7 +471,14 @@ export default function BookingPage() {
 
           <div>
             <SectionLabel icon="clock">Time slot</SectionLabel>
-            {date && <p key={date} className="text-lg font-medium text-stone-800 mb-3 animate-fade-up">{formatLongDate(date)}</p>}
+            {date && (
+              <p
+                key={date}
+                className="text-lg font-medium text-stone-800 mb-3 animate-fade-up"
+              >
+                {formatLongDate(date)}
+              </p>
+            )}
 
             {!date && (
               <div className={emptyBox}>
@@ -406,29 +488,46 @@ export default function BookingPage() {
             )}
 
             {slotsLoading && (
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3" aria-label="Loading slots">
+              <div
+                className="grid grid-cols-2 sm:grid-cols-3 gap-3"
+                aria-label="Loading slots"
+              >
                 {[0, 1, 2].map((i) => (
-                  <div key={i} className="h-20 rounded-xl bg-stone-200 animate-pulse" />
+                  <div
+                    key={i}
+                    className="h-20 rounded-xl bg-stone-200 animate-pulse"
+                  />
                 ))}
               </div>
             )}
 
             {slotsError && (
-              <div role="alert" className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
+              <div
+                role="alert"
+                className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
+              >
                 <Icon name="warning" className="w-5 h-5" />
                 Could not load slots: {slotsError}
               </div>
             )}
 
-            {date && validParty && !slotsLoading && !slotsError && bookableSlots.length === 0 && (
-              <div className={emptyBox}>
-                <Icon name="clock" className="w-8 h-8 text-stone-400" />
-                <p>No available slots for this date and party size.</p>
-              </div>
-            )}
+            {date &&
+              validParty &&
+              !slotsLoading &&
+              !slotsError &&
+              bookableSlots.length === 0 && (
+                <div className={emptyBox}>
+                  <Icon name="clock" className="w-8 h-8 text-stone-400" />
+                  <p>No available slots for this date and party size.</p>
+                </div>
+              )}
 
             {!slotsLoading && bookableSlots.length > 0 && (
-              <div role="group" aria-label="Time slot" className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <div
+                role="group"
+                aria-label="Time slot"
+                className="grid grid-cols-2 sm:grid-cols-3 gap-3"
+              >
                 {bookableSlots.map((s, index) => {
                   const selected = slotId === String(s.slotId);
                   const evening = isEvening(s.from);
@@ -449,8 +548,12 @@ export default function BookingPage() {
                         name={evening ? "moon" : "sun"}
                         className={`w-6 h-6 ${selected ? "text-white" : evening ? "text-indigo-500" : "text-amber-500"}`}
                       />
-                      <span className="text-lg font-semibold">{s.from}–{s.to}</span>
-                      <span className={`text-sm ${selected ? "text-green-100" : "text-stone-500"}`}>
+                      <span className="text-lg font-semibold">
+                        {s.from}–{s.to}
+                      </span>
+                      <span
+                        className={`text-sm ${selected ? "text-green-100" : "text-stone-500"}`}
+                      >
                         {s.availableSeats} seats free
                       </span>
                     </button>
@@ -474,14 +577,17 @@ export default function BookingPage() {
               <p className="flex items-center gap-3 rounded-xl bg-green-50 border border-green-200 px-4 py-3 text-base text-green-900 animate-pop-in">
                 <Icon name="check" className="w-5 h-5 text-green-700" />
                 <span>
-                {formatLongDate(date)} · {selectedSlot.from}–{selectedSlot.to} · {partySize}{" "}
-                {partySize === 1 ? "person" : "people"}
+                  {formatLongDate(date)} · {selectedSlot.from}–{selectedSlot.to}{" "}
+                  · {partySize} {partySize === 1 ? "person" : "people"}
                 </span>
               </p>
             )}
 
             {formError && (
-              <div role="alert" className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
+              <div
+                role="alert"
+                className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
+              >
                 <Icon name="warning" className="w-5 h-5" />
                 {formError}
               </div>
@@ -492,26 +598,30 @@ export default function BookingPage() {
               <div className="flex items-center gap-3 rounded-xl border border-green-200 bg-green-50 px-4 py-3.5 text-base text-green-900">
                 <Icon name="info" className="w-5 h-5 text-green-700" />
                 <span>
-                <Link
-                  to="/login"
-                  state={{ from: "/booking" }}
-                  className="font-semibold text-green-700 underline"
-                >
-                  Log in
-                </Link>{" "}
-                or{" "}
-                <Link
-                  to="/register"
-                  state={{ from: "/booking" }}
-                  className="font-semibold text-green-700 underline"
-                >
-                  create an account
-                </Link>{" "}
-                to book a table.
+                  <Link
+                    to="/login"
+                    state={{ from: "/booking" }}
+                    className="font-semibold text-green-700 underline"
+                  >
+                    Log in
+                  </Link>{" "}
+                  or{" "}
+                  <Link
+                    to="/register"
+                    state={{ from: "/booking" }}
+                    className="font-semibold text-green-700 underline"
+                  >
+                    create an account
+                  </Link>{" "}
+                  to book a table.
                 </span>
               </div>
             ) : (
-              <button type="submit" disabled={submitting || authLoading} className={primaryButton}>
+              <button
+                type="submit"
+                disabled={submitting || authLoading}
+                className={primaryButton}
+              >
                 {submitting ? "Booking…" : "Book"}
               </button>
             )}

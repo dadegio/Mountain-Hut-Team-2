@@ -51,6 +51,8 @@ export const usersTable = sqliteTable(
     surname: text(),
     phoneNumber: text("phone_number"),
     type: text().notNull().$type<UserType>().default("HIKER"),
+    notes: text(),
+    emergencyContact: text("emergency_contact"),
   },
   (t) => [
     check(
