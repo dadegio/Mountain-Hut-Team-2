@@ -111,7 +111,7 @@ describe("MH-221 party member routes", () => {
     expect(replaceHikeParty).toHaveBeenCalledWith(12, 7, input);
   });
 
-  it.each(["EMPLOYEE", "MANAGER"])(
+  it.each(["EMPLOYEE", "WARDEN"])(
     "allows %s to read but not write",
     async (role) => {
       vi.mocked(listHikeParty).mockResolvedValue(party);
