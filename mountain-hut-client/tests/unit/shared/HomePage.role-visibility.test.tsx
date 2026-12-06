@@ -58,7 +58,7 @@ describe('HomePage role-based views', () => {
     expect(screen.getByText(/Easier than that it's impossible/i)).toBeInTheDocument()
   })
 
-  it.each(['EMPLOYEE', 'MANAGER'] as const)(
+  it.each(['EMPLOYEE', 'WARDEN'] as const)(
     'hides booking CTA and tagline for %s',
     (role) => {
       renderHomeAs(fakeUser(role))

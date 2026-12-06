@@ -8,7 +8,7 @@ const DESCRIPTION = `Backend API of the Mountain Hut booking system.
 
 **Sign in:** \`POST /api/v1/auth/login\` sets a session cookie. The browser sends it with the next requests, also from this page.
 
-**Roles:** \`HIKER\`, \`EMPLOYEE\` and \`MANAGER\`. Each endpoint says which roles can use it. Without a line about roles, it is open to everyone.
+**Roles:** \`HIKER\`, \`EMPLOYEE\` and \`WARDEN\`. Each endpoint says which roles can use it. Without a line about roles, it is open to everyone.
 
 **Times:** dates are \`YYYY-MM-DD\` and times are \`HH:MM\`, in the hut's local time (Europe/Rome).
 

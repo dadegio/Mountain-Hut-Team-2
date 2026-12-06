@@ -106,7 +106,7 @@ describe("userRoutes authentication and authorization", () => {
     }
   });
 
-  it("allows access when user is a MANAGER", async () => {
+  it("allows access when user is a WARDEN", async () => {
     vi.mocked(UserRepository.getUserByEmail).mockResolvedValue({
       id: 2,
       email: "hiker@example.com",
@@ -121,11 +121,11 @@ describe("userRoutes authentication and authorization", () => {
 
     const app = await createTestApp({
       id: 4,
-      email: "manager@example.com",
-      name: "Manager",
+      email: "warden@example.com",
+      name: "Warden",
       surname: "User",
       phoneNumber: "123456789",
-      type: "MANAGER",
+      type: "WARDEN",
     });
     try {
       const response = await app.inject({

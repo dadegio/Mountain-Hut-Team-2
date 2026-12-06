@@ -98,7 +98,7 @@ describe("GET /api/v1/hikes/", () => {
     return rawCookie!.split(";")[0];
   }
 
-  async function createStaffCookie(type: "EMPLOYEE" | "MANAGER" = "EMPLOYEE") {
+  async function createStaffCookie(type: "EMPLOYEE" | "WARDEN" = "EMPLOYEE") {
     const { user, password } = await createUser({
       type,
       email: `${type.toLowerCase()}@mountain-hut.test`,
@@ -163,7 +163,7 @@ describe("GET /api/v1/hikes/", () => {
       expect(response.statusCode).toBe(StatusCodes.FORBIDDEN);
     });
 
-    it.each(["EMPLOYEE", "MANAGER"] as const)(
+    it.each(["EMPLOYEE", "WARDEN"] as const)(
       "allows %s users",
       async (role) => {
         const cookie = await createStaffCookie(role);
@@ -255,7 +255,7 @@ describe("GET /api/v1/hikes/", () => {
 
   describe("time-range filtering (departureAt and expectedReturnAt)", () => {
     it("filters by departureAt (inclusive upper bound) and expectedReturnAt (inclusive lower bound)", async () => {
-      const cookie = await createStaffCookie("MANAGER");
+      const cookie = await createStaffCookie("WARDEN");
       const { user: hiker } = await createUser();
 
       // Outside: departs after departureAt bound
@@ -408,7 +408,7 @@ describe("GET /api/v1/hikes/", () => {
     });
 
     it("combines status=active with expectedReturnAt filter", async () => {
-      const cookie = await createStaffCookie("MANAGER");
+      const cookie = await createStaffCookie("WARDEN");
       const { user: hiker } = await createUser();
 
       const now = Date.now();

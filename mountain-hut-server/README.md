@@ -30,7 +30,7 @@ All routes are prefixed with `/api/v1` (e.g. `GET /api/v1/availability`).
 | Command                    | Description                                            |
 | :------------------------- | :----------------------------------------------------- |
 | `npm run dev`              | Start the server with `nodemon` (hot reload)           |
-| `npm run db:init`          | Push the Drizzle schema to SQLite (`drizzle-kit push`) |
+| `npm run db:init`          | Push the schema and migrate legacy role values to wardens |
 | `npm run db:seed`          | Seed demo data (`src/db/seed.ts`)                      |
 | `npm test`                 | Run all Vitest tests (unit + integration)              |
 | `npm run test:unit`        | Run only `tests/unit/`                                 |

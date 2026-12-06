@@ -15,6 +15,7 @@ type Group = "active" | "upcoming" | "past";
 interface LoadedStaffHikes {
   groups: Record<Group, StaffHike[]>;
   updatedAt: string;
+  overdueHours: Map<number, number>; // hike id -> whole hours past the expected return
 }
 
 function emptyGroups(): Record<Group, StaffHike[]> {
@@ -38,6 +39,17 @@ function sortGroups(groups: Record<Group, StaffHike[]>) {
   );
 }
 
+const HOUR = 60 * 60 * 1000;
+// MH-24: a hiker who has not confirmed the arrival 2 hours after the expected return is missing
+const OVERDUE_AFTER_HOURS = 2;
+
+// Whole hours past the expected return, or null if the hike is not overdue (MH-205).
+// Only for hikes on the mountain now: completed hikes are never overdue
+function overdueHoursOf(hike: StaffHike, now: number): number | null {
+  const hours = Math.floor((now - time(hike.expectedReturnAt)) / HOUR);
+  return hours >= OVERDUE_AFTER_HOURS ? hours : null;
+}
+
 function clock(ms: number): string {
   return new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 }
@@ -46,6 +58,7 @@ function telHref(phone: string): string {
   return `tel:${phone.replace(/[^\d+]/g, "")}`;
 }
 
+function StaffHikeCard({ hike, group, overdueHours }: { hike: StaffHike; group: Group; overdueHours?: number }) {
 // The party size counts the hiker. Same wording as My Hikes, "Hiker alone" for staff.
 function partyLabel(partySize: number, members?: PartyMember[]): string {
   const size = partySizeLabel(partySize, "Hiker alone");
@@ -65,12 +78,25 @@ function StaffHikeCard({
   return (
     <li
       className={`rounded-xl border px-4 py-3 ${
-        group === "past" ? "border-stone-200 bg-stone-50" : "border-stone-200 bg-white shadow-sm"
+        overdueHours !== undefined
+          ? "border-red-300 bg-red-50 shadow-sm"
+          : group === "past"
+            ? "border-stone-200 bg-stone-50"
+            : "border-stone-200 bg-white shadow-sm"
       }`}
     >
-      <p className="font-semibold text-stone-900">
-        {hike.hiker.name} {hike.hiker.surname}
-      </p>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <p className="font-semibold text-stone-900">
+          {hike.hiker.name} {hike.hiker.surname}
+        </p>
+        {/* MH-205: same rule as the overdue alerts, 2 hours past the expected return */}
+        {overdueHours !== undefined && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-red-600 px-2.5 py-0.5 text-sm font-semibold text-white">
+            <Icon name="warning" className="w-4 h-4" />
+            Overdue · {overdueHours}h
+          </span>
+        )}
+      </div>
       <p className="text-base font-medium text-green-800">→ {hike.destination}</p>
 
       <dl className="mt-2 space-y-1 text-sm">
@@ -156,6 +182,7 @@ function HikeList({
   label,
   empty,
   maxHeight,
+  overdueHours,
   members,
 }: {
   hikes: StaffHike[];
@@ -163,6 +190,7 @@ function HikeList({
   label: string;
   empty: string;
   maxHeight: string;
+  overdueHours?: Map<number, number>;
   members: MembersByHike;
 }) {
   if (hikes.length === 0) {
@@ -175,6 +203,7 @@ function HikeList({
   return (
     <ul aria-label={label} className={`space-y-2 overflow-y-auto pr-1 ${maxHeight}`}>
       {hikes.map((hike) => (
+        <StaffHikeCard key={hike.id} hike={hike} group={group} overdueHours={overdueHours?.get(hike.id)} />
         <StaffHikeCard key={hike.id} hike={hike} group={group} members={members[hike.id]} />
       ))}
     </ul>
@@ -196,7 +225,12 @@ export default function StaffHikesPage() {
         const groups = emptyGroups();
         for (const hike of list) groups[groupOf(hike, now)].push(hike);
         sortGroups(groups);
-        setLoaded({ groups, updatedAt: clock(now) });
+        const overdueHours = new Map<number, number>();
+        for (const hike of groups.active) {
+          const hours = overdueHoursOf(hike, now);
+          if (hours !== null) overdueHours.set(hike.id, hours);
+        }
+        setLoaded({ groups, updatedAt: clock(now), overdueHours });
         setLoadError(null);
       })
       .catch((err: Error) => {
@@ -282,6 +316,7 @@ export default function StaffHikesPage() {
               label="Hikers on a hike now"
               empty="Nobody is out on a hike right now"
               maxHeight="max-h-[70vh]"
+              overdueHours={loaded?.overdueHours}
               members={members}
             />
           </section>

@@ -17,6 +17,7 @@ import { dishRoutes } from "#src/menus/dishes/dish-routes";
 import { mealRoutes } from "#src/menus/meals/meal-routes";
 import { env } from "#src/config";
 import { hikeRoutes } from "#src/hikes/hike-routes";
+import { createOverdueScheduler } from "#src/hikes/overdue-scheduler";
 import { menuRoutes } from "#src/menus/menu-routes";
 import { slotRoutes } from "#src/slots/slot-routes";
 import { staffBookingRoutes } from "#src/booking/routes/staff-booking-routes";
@@ -90,10 +91,15 @@ const isMain =
 if (isMain) {
   const fastify = buildApp();
 
+  // MH-202: only the real server sends overdue alerts, not the apps of the tests
+  const overdueScheduler = createOverdueScheduler({ log: fastify.log });
+  fastify.addHook("onClose", () => overdueScheduler.stop());
+
   fastify.listen({ port: env.PORT, host: "0.0.0.0" }, function (err, _address) {
     if (err) {
       fastify.log.error(err);
       process.exit(1);
     }
+    overdueScheduler.start();
   });
 }

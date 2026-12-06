@@ -7,42 +7,68 @@ import {
   isNull,
   lte,
   lt,
+  sql,
   gt,
   type SQL,
 } from "drizzle-orm";
 
 import { db } from "#src/db/database";
-import { hikePartyMembersTable, hikesTable, usersTable } from "#src/db/schema";
+import {
+  hikePartyMembersTable,
+  hikesTable,
+  scheduledNotificationsTable,
+  usersTable,
+} from "#src/db/schema";
 import type { RegisterHikeInput, StaffHikeQuery } from "#src/hikes/hike-schema";
+import { buildOverdueNotificationJobs } from "#src/hikes/overdue-notifications";
 
 export class HikeRepository {
   /** Only the authenticated user's id may be used; never trust a client userId. */
   static async registerHike(userId: number, input: RegisterHikeInput) {
-    return db.transaction(async (tx) => {
-      const [hike] = await tx
-        .insert(hikesTable)
-        .values({
-          userId,
-          departureAt: new Date(input.departureAt).toISOString(),
-          expectedReturnAt: new Date(input.expectedReturnAt).toISOString(),
-          destination: input.destination,
-          routeDescription: input.routeDescription,
-          intermediatePoints: input.intermediatePoints ?? [],
-          emergencyContactPhone: input.emergencyContactPhone ?? null,
-          partySize: input.party?.partySize ?? 1,
-        })
-        .returning();
-      if (input.party?.members.length) {
-        await tx.insert(hikePartyMembersTable).values(
-          input.party.members.map((member) => ({
-            ...member,
-            hikeId: hike.id,
-          })),
-        );
-      }
+    const expectedReturnAt = new Date(input.expectedReturnAt).toISOString();
+    // The hike gets its id only when it is inserted: in the same batch, the new
+    // hike is the one with the highest id
+    const newHikeId = sql<number>`(SELECT max(${hikesTable.id}) FROM ${hikesTable})`;
+
+    const insertHike = db
+      .insert(hikesTable)
+      .values({
+        userId,
+        departureAt: new Date(input.departureAt).toISOString(),
+        expectedReturnAt,
+        destination: input.destination,
+        routeDescription: input.routeDescription,
+        intermediatePoints: input.intermediatePoints ?? [],
+        emergencyContactPhone: input.emergencyContactPhone ?? null,
+        partySize: input.party?.partySize ?? 1,
+      })
+      .returning();
+
+    const insertJobs = db
+      .insert(scheduledNotificationsTable)
+      .values(
+        buildOverdueNotificationJobs(0, expectedReturnAt).map((job) => ({
+          ...job,
+          hikeId: newHikeId,
+        })),
+      )
+      .onConflictDoNothing();
+
+    if (input.party?.members.length) {
+      const insertMembers = db.insert(hikePartyMembersTable).values(
+        input.party.members.map((member) => ({
+          ...member,
+          hikeId: newHikeId,
+        })),
+      );
+      const [[hike]] = await db.batch([insertHike, insertJobs, insertMembers]);
       return hike;
-    });
+    }
+
+    const [[hike]] = await db.batch([insertHike, insertJobs]);
+    return hike;
   }
+  
 
   /**
    * MH-183: a hiker cannot be on two hikes at the same time.

@@ -48,7 +48,7 @@ async function submitLogin() {
 describe('LoginPage landing page by role', () => {
   it.each([
     ['EMPLOYEE', '/employee'],
-    ['MANAGER', '/employee'],
+    ['WARDEN', '/employee'],
     ['HIKER', '/booking'],
   ] as const)('sends %s to %s', async (type, path) => {
     renderLogin(null, type)

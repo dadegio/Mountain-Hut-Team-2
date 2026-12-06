@@ -1,6 +1,6 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "#src/db/database";
-import { hikesTable } from "#src/db/schema";
+import { hikesTable, scheduledNotificationsTable } from "#src/db/schema";
 
 /**
  * MH-22: a hiker marks their hike as completed.
@@ -37,22 +37,37 @@ export async function completeHike(
   userId: number,
   now: Date = new Date(),
 ): Promise<CompleteHikeResult> {
-  // One conditional update: of two requests sent together (a double click)
-  // only one can change the row, and the other one gets "already-completed"
-  const [updated] = await db
-    .update(hikesTable)
-    .set({ completedAt: now.toISOString() })
-    .where(
-      and(
+  // Together, so that a completed hike never keeps alerts to send
+  const [[updated]] = await db.batch([
+    db
+      .update(hikesTable)
+      .set({ completedAt: now.toISOString() })
+      .where(and(
         eq(hikesTable.id, hikeId),
         eq(hikesTable.userId, userId),
         isNull(hikesTable.completedAt),
-      ),
-    )
-    .returning();
+      ))
+      .returning(),
+    // MH-202: no more overdue alerts, only for the owner of the hike
+    db
+      .update(scheduledNotificationsTable)
+      .set({ status: "CANCELLED" })
+      .where(and(
+        eq(scheduledNotificationsTable.status, "PENDING"),
+        inArray(
+          scheduledNotificationsTable.hikeId,
+          db
+            .select({ id: hikesTable.id })
+            .from(hikesTable)
+            .where(and(
+              eq(hikesTable.id, hikeId),
+              eq(hikesTable.userId, userId),
+            )),
+        ),
+      )),
+  ]);
   if (updated) return { status: "completed", hike: withOutcome(updated) };
 
-  // Nothing changed: find out why
   const [hike] = await db
     .select({ userId: hikesTable.userId })
     .from(hikesTable)

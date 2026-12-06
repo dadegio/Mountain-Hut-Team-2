@@ -27,7 +27,7 @@ function renderNavbar(type: User['type'] | null, path = '/') {
 
 // Story MH-12: staff reach the dashboard from the navbar
 describe('Navbar dashboard link', () => {
-  it.each(['EMPLOYEE', 'MANAGER'] as const)('is shown to %s', (type) => {
+  it.each(['EMPLOYEE', 'WARDEN'] as const)('is shown to %s', (type) => {
     renderNavbar(type)
     const links = screen.getAllByRole('link', { name: 'Dashboard' })
     expect(links.length).toBeGreaterThan(0)

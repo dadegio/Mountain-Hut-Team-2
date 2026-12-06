@@ -48,3 +48,26 @@ export type StaffHikeQuery = z.infer<typeof staffHikeQuerySchema>;
 export const hikeParamsSchema = z.object({
   id: z.coerce.number().int().positive(),
 });
+
+export const overdueNotificationSchema = z.object({
+  id: z.number().int(),
+  hikeId: z.number().int(),
+  sequenceNumber: z.number().int().min(1).max(5),
+  createdAt: z.string(),
+  hike: z.object({
+    id: z.number().int(),
+    destination: z.string(),
+    expectedReturnAt: z.string(),
+    emergencyContactPhone: z.string().nullable(),
+    hiker: z.object({
+      name: z.string(),
+      surname: z.string().nullable(),
+      phoneNumber: z.string().nullable(),
+    }),
+  }),
+});
+
+export const overdueNotificationReadSchema = z.object({
+  id: z.number().int(),
+  read: z.literal(true),
+});

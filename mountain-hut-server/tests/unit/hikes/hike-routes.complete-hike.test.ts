@@ -103,7 +103,7 @@ describe("MH-214 PATCH /hikes/:id/complete", () => {
     expect(completeHike).not.toHaveBeenCalled();
   });
 
-  it.each(["EMPLOYEE", "MANAGER", "TEMPORARY", "THROWAWAY"])(
+  it.each(["EMPLOYEE", "WARDEN", "TEMPORARY", "THROWAWAY"])(
     "rejects %s",
     async (role) => {
       const response = await complete(5, role);

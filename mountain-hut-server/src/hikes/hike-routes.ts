@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { StatusCodes } from "http-status-codes";
+import { z } from "zod";
 
 import { hikeIdParamsSchema, hikePartySchema } from "./party-validation.ts";
 import { listHikeParty, replaceHikeParty } from "./party-members.ts";
@@ -12,12 +13,15 @@ import {
 } from "#src/shared/hooks/require-role";
 import { validateHikeChronology } from "#src/hikes/hike-validation";
 import {
+  hikeParamsSchema,
+  overdueNotificationReadSchema,
+  overdueNotificationSchema,
   registerHikeSchema,
   staffHikeQuerySchema,
-  hikeParamsSchema,
 } from "#src/hikes/hike-schema";
 import { HikeRepository } from "#src/hikes/hike-repository";
 import { completeHike, withOutcome } from "#src/hikes/hike-completion";
+import { OverdueNotificationRepository } from "#src/hikes/overdue-notification-repository";
 
 export const hikeRoutes: FastifyPluginAsync = async (server) => {
   const typed = server.withTypeProvider<ZodTypeProvider>();
@@ -30,7 +34,7 @@ export const hikeRoutes: FastifyPluginAsync = async (server) => {
         tags: ["Hikes"],
         summary: "List hikes for hut staff",
         description:
-          "Roles: `EMPLOYEE`, `MANAGER`. Without filters returns all hikes. Optional departureAt (latest departure) and expectedReturnAt (earliest expected return) are inclusive overlap bounds. status=active includes started, uncompleted hikes, even overdue. Ordered by expected return time, then hike ID; includes hiker contact details.",
+          "Roles: `EMPLOYEE`, `WARDEN`. Without filters returns all hikes. Optional departureAt (latest departure) and expectedReturnAt (earliest expected return) are inclusive overlap bounds. status=active includes started, uncompleted hikes, even overdue. Ordered by expected return time, then hike ID; includes hiker contact details.",
         querystring: staffHikeQuerySchema,
       },
     },
@@ -115,7 +119,7 @@ Updates the total party size and replaces the list of additional companions for 
         summary: "List my registered hikes",
         description:
           "Roles: `HIKER`. The account is determined from the session, not request parameters. " +
-          "Each hike has `completedAt` and `outcome` (`COMPLETED`, `CANCELLED`, or null while not confirmed).",
+            "Each hike has `completedAt` and `outcome` (`COMPLETED`, `CANCELLED`, or null while not confirmed).",
       },
     },
     async (request, reply) => {
@@ -165,7 +169,6 @@ Updates the total party size and replaces the list of additional companions for 
     },
   );
 
-  // MH-22: the hiker confirms the safe arrival (or cancels the hike before departure)
   typed.patch(
     "/:id/complete",
     {
@@ -196,6 +199,60 @@ Updates the total party size and replaces the list of additional companions for 
         case "completed":
           return reply.status(StatusCodes.OK).send(result.hike);
       }
+    },
+  );
+
+  // MH-204: staff-only overdue hike alerts (unread & not yet completed)
+  typed.get(
+    "/overdue-notifications",
+    {
+      preHandler: requireStaff,
+      schema: {
+        tags: ["Hikes"],
+        summary: "List unread overdue hike notifications",
+        description:
+          "Roles: `EMPLOYEE`, `WARDEN`. Returns unread in-app overdue alerts for hikes that are still active (not completed or cancelled), newest first.",
+        operationId: "listUnreadOverdueNotifications",
+        response: {
+          [StatusCodes.OK]: z.array(overdueNotificationSchema),
+        },
+      },
+    },
+    async (_request, reply) => {
+      const alerts = await OverdueNotificationRepository.listUnread();
+      return reply.status(StatusCodes.OK).send(alerts);
+    },
+  );
+
+  typed.patch(
+    "/overdue-notifications/:id/read",
+    {
+      preHandler: requireStaff,
+      schema: {
+        tags: ["Hikes"],
+        summary: "Mark an overdue hike notification as read",
+        description:
+          "Roles: `EMPLOYEE`, `WARDEN`. Marks a single overdue notification as read for all staff.",
+        operationId: "markOverdueNotificationRead",
+        params: hikeParamsSchema,
+        response: {
+          [StatusCodes.OK]: overdueNotificationReadSchema,
+          [StatusCodes.NOT_FOUND]: z.object({ error: z.string() }),
+        },
+      },
+    },
+    async (request, reply) => {
+      const updated = await OverdueNotificationRepository.markAsRead(
+        request.params.id,
+      );
+      if (!updated) {
+        return reply
+          .status(StatusCodes.NOT_FOUND)
+          .send({ error: "Overdue notification not found" });
+      }
+      return reply
+        .status(StatusCodes.OK)
+        .send({ id: request.params.id, read: true });
     },
   );
 };

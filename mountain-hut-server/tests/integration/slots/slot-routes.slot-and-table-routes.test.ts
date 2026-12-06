@@ -96,7 +96,7 @@ async function login(email: string): Promise<string> {
 }
 
 let employeeCookie = "";
-let managerCookie = "";
+let wardenCookie = "";
 let hikerCookie = "";
 
 // Sent as an employee unless another cookie is given; "" means not logged in
@@ -148,7 +148,7 @@ async function countRows(
 // cookies of beforeAll stay valid for all the tests
 async function insertUsers() {
   await insertUser("employee@example.com", "EMPLOYEE");
-  await insertUser("manager@example.com", "MANAGER");
+  await insertUser("warden@example.com", "WARDEN");
   await insertUser("hiker@example.com", "HIKER");
 }
 
@@ -158,7 +158,7 @@ beforeAll(async () => {
   passwordHash = await argon2.hash(TEST_PASSWORD);
   await insertUsers();
   employeeCookie = await login("employee@example.com");
-  managerCookie = await login("manager@example.com");
+  wardenCookie = await login("warden@example.com");
   hikerCookie = await login("hiker@example.com");
 });
 
@@ -611,7 +611,7 @@ describe("who can create tables and slots", () => {
 
   describe.each([
     ["an employee", () => employeeCookie],
-    ["a manager", () => managerCookie],
+    ["a warden", () => wardenCookie],
   ])("%s", (_who, cookie) => {
     it("can create a table", async () => {
       const res = await post("/api/v1/tables", newTable, cookie());

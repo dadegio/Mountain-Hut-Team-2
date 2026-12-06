@@ -11,7 +11,7 @@ import {
 export const USER_TYPES = [
   "HIKER",
   "EMPLOYEE",
-  "MANAGER",
+  "WARDEN",
 
   // hiker accounts that were created by an employee.
   // they get promoted to regular hikers once the user changes the automatically generated password.
@@ -257,4 +257,93 @@ export const dishAllergenTable = sqliteTable(
       }),
   },
   (t) => [primaryKey({ columns: [t.dishId, t.allergenId] })],
+);
+
+export const SCHEDULED_NOTIFICATION_STATUSES = [
+  "PENDING",
+  "SENT",
+  "CANCELLED",
+] as const;
+export type ScheduledNotificationStatus =
+  (typeof SCHEDULED_NOTIFICATION_STATUSES)[number];
+
+export const scheduledNotificationsTable = sqliteTable(
+  "scheduled_notifications",
+  {
+    id: int().primaryKey({ autoIncrement: true }),
+    hikeId: int("hike_id")
+      .notNull()
+      .references(() => hikesTable.id, { onDelete: "cascade" }),
+    fireAt: text("fire_at").notNull(),
+    sequenceNumber: int("sequence_number").notNull(),
+    status: text()
+      .notNull()
+      .$type<ScheduledNotificationStatus>()
+      .default("PENDING"),
+  },
+  (t) => [
+    unique().on(t.hikeId, t.sequenceNumber),
+    check(
+      "scheduled_notifications_sequence_check",
+      sql`${t.sequenceNumber} BETWEEN 1 AND 5`,
+    ),
+    check(
+      "scheduled_notifications_status_check",
+      sql`${t.status} IN ('PENDING', 'SENT', 'CANCELLED')`,
+    ),
+  ],
+);
+
+export const SCHEDULED_NOTIFICATION_DELIVERY_STATUSES = [
+  "PENDING",
+  "FAILED",
+  "SENT",
+] as const;
+export type ScheduledNotificationDeliveryStatus =
+  (typeof SCHEDULED_NOTIFICATION_DELIVERY_STATUSES)[number];
+
+export const scheduledNotificationDeliveriesTable = sqliteTable(
+  "scheduled_notification_deliveries",
+  {
+    id: int().primaryKey({ autoIncrement: true }),
+    scheduledNotificationId: int("scheduled_notification_id")
+      .notNull()
+      .references(() => scheduledNotificationsTable.id, { onDelete: "cascade" }),
+    recipientEmail: text("recipient_email").notNull(),
+    status: text()
+      .notNull()
+      .$type<ScheduledNotificationDeliveryStatus>()
+      .default("PENDING"),
+    lastError: text("last_error"),
+  },
+  (t) => [
+    unique().on(t.scheduledNotificationId, t.recipientEmail),
+    check(
+      "scheduled_notification_deliveries_status_check",
+      sql`${t.status} IN ('PENDING', 'FAILED', 'SENT')`,
+    ),
+  ],
+);
+
+// MH-202: in-app alerts of story MH-24, saved when a scheduled notification fires
+export const overdueNotificationsTable = sqliteTable(
+  "overdue_notifications",
+  {
+    id: int().primaryKey({ autoIncrement: true }),
+    hikeId: int("hike_id")
+      .notNull()
+      .references(() => hikesTable.id, { onDelete: "cascade" }),
+    sequenceNumber: int("sequence_number").notNull(),
+    createdAt: text("created_at").notNull(),
+    // One flag for the whole staff
+    read: int({ mode: "boolean" }).notNull().default(false),
+  },
+  (t) => [
+    // A failed email is tried again, but its alert must appear only once
+    unique().on(t.hikeId, t.sequenceNumber),
+    check(
+      "overdue_notifications_sequence_check",
+      sql`${t.sequenceNumber} BETWEEN 1 AND 5`,
+    ),
+  ],
 );

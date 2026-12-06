@@ -1,6 +1,6 @@
 # MH-162 — Manage Menus frontend
 
-Route: `/employee/menus` (EMPLOYEE / MANAGER only).
+Route: `/employee/menus` (EMPLOYEE / WARDEN only).
 
 This page uses the menu/dish response contracts from the work-in-progress
 `feature/backend-menu-support` branch, not yet merged into `dev` at the time
@@ -30,7 +30,7 @@ silently overwrite a `TEMPLATE` or an existing custom menu.
 
 ## Manual verification
 
-1. Log in as EMPLOYEE or MANAGER; open **Manage menus** in the navbar.
+1. Log in as EMPLOYEE or WARDEN; open **Manage menus** in the navbar.
 2. Select a default menu and verify its numbered dishes appear on the right.
 3. Change a dish, enter a unique name, and save a **custom copy**.
 4. Create a blank menu using **New menu** and select at least one dish.

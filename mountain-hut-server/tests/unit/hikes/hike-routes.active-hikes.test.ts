@@ -1,5 +1,5 @@
 import Fastify, { type FastifyRequest } from "fastify";
-import { validatorCompiler } from "fastify-type-provider-zod";
+import { serializerCompiler, validatorCompiler } from "fastify-type-provider-zod";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("#src/hikes/hike-repository", () => ({
@@ -21,6 +21,8 @@ beforeEach(async () => {
   vi.resetAllMocks();
   app = Fastify({ logger: false });
   app.setValidatorCompiler(validatorCompiler);
+  // The overdue notification routes (MH-204) declare their responses
+  app.setSerializerCompiler(serializerCompiler);
   app.register(errorHandlerPlugin);
   // Isolate route authorization from session/database infrastructure.
   app.addHook("preHandler", async (request: FastifyRequest) => {
@@ -62,7 +64,7 @@ describe("MH-213 unified staff hikes route", () => {
     expect(response.statusCode).toBe(404);
   });
 
-  it.each(["EMPLOYEE", "MANAGER"])("allows %s", async (role) => {
+  it.each(["EMPLOYEE", "WARDEN"])("allows %s", async (role) => {
     vi.mocked(HikeRepository.listRegisteredHikes).mockResolvedValueOnce([]);
     const response = await app.inject({
       method: "GET",

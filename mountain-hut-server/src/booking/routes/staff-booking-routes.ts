@@ -21,7 +21,7 @@ export async function staffBookingRoutes(app: FastifyInstance) {
       schema: {
         tags: ["Bookings"],
         summary: "Book a slot for a hiker",
-        description: `Roles: \`EMPLOYEE\`, \`MANAGER\`. Books for an existing hiker. Unlike hikers,
+        description: `Roles: \`EMPLOYEE\`, \`WARDEN\`. Books for an existing hiker. Unlike hikers,
 staff can book until the slot starts. No confirmation email is sent.`,
         operationId: "createStaffBooking",
         // body: staffBookingSchema,
