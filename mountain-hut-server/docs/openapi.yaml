@@ -8,7 +8,7 @@ info:
     **Sign in:** `POST /api/v1/auth/login` sets a session cookie. The browser
     sends it with the next requests, also from this page.
 
-    **Roles:** `HIKER`, `EMPLOYEE` and `MANAGER`. Each endpoint says which roles
+    **Roles:** `HIKER`, `EMPLOYEE` and `WARDEN`. Each endpoint says which roles
     can use it. Without a line about roles, it is open to everyone.
 
     **Times:** dates are `YYYY-MM-DD` and times are `HH:MM`, in the hut's local
@@ -208,7 +208,7 @@ paths:
       tags: [Users]
       summary: Search users
       description: |
-        Roles: `EMPLOYEE`, `MANAGER`. Searches users by name/surname, email, or phone number.
+        Roles: `EMPLOYEE`, `WARDEN`. Searches users by name/surname, email, or phone number.
       operationId: searchUsers
       security:
         - sessionCookie: []
@@ -270,7 +270,7 @@ paths:
     post:
       tags: [Tables]
       summary: Create a table
-      description: "Roles: `EMPLOYEE`, `MANAGER`."
+      description: "Roles: `EMPLOYEE`, `WARDEN`."
       operationId: createTable
       security:
         - sessionCookie: []
@@ -321,7 +321,7 @@ paths:
     post:
       tags: [Slots]
       summary: Create a slot
-      description: "Roles: `EMPLOYEE`, `MANAGER`."
+      description: "Roles: `EMPLOYEE`, `WARDEN`."
       operationId: createSlot
       security:
         - sessionCookie: []
@@ -366,7 +366,7 @@ paths:
       tags: [Slots]
       summary: Repeat a week's slots and table allocations
       description: |
-        Roles: `EMPLOYEE`, `MANAGER`. Copies slot times and existing table
+        Roles: `EMPLOYEE`, `WARDEN`. Copies slot times and existing table
         associations from a Monday-Sunday source week into one or more
         consecutive destination weeks. It does not copy table records,
         reservations or menus. Existing destination slots (overlapping or not)
@@ -652,7 +652,7 @@ paths:
       tags: [Bookings]
       summary: Book a slot for a hiker
       description: |
-        Roles: `EMPLOYEE`, `MANAGER`. Books for an existing hiker. Unlike hikers,
+        Roles: `EMPLOYEE`, `WARDEN`. Books for an existing hiker. Unlike hikers,
         staff can book until the slot starts. No confirmation email is sent.
       operationId: createStaffBooking
       security:
@@ -725,7 +725,7 @@ paths:
     get:
       tags: [Hikes]
       summary: List hikes for hut staff
-      description: 'Roles: `EMPLOYEE`, `MANAGER`. Ordered by expected return; includes hiker contact details.'
+      description: 'Roles: `EMPLOYEE`, `WARDEN`. Ordered by expected return; includes hiker contact details.'
       operationId: listRegisteredHikes
       security:
         - sessionCookie: []
@@ -1067,7 +1067,7 @@ components:
           nullable: true
         type:
           type: string
-          enum: [HIKER, EMPLOYEE, MANAGER]
+          enum: [HIKER, EMPLOYEE, WARDEN]
 
     RegisterRequest:
       type: object
