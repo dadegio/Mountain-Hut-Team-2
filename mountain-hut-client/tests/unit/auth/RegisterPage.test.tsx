@@ -64,7 +64,7 @@ describe("RegisterPage", () => {
     renderRegister();
 
     await user.click(screen.getByRole("button", { name: /Create account/i }));
-    expect(screen.getByRole("alert")).toHaveTextContent(
+    expect(await screen.findByRole("alert")).toHaveTextContent(
       "Please fill in all required fields.",
     );
 
@@ -75,14 +75,14 @@ describe("RegisterPage", () => {
     await user.type(screen.getByLabelText(/^Password/i), "short");
     await user.type(screen.getByLabelText(/Confirm/i), "short");
     await user.click(screen.getByRole("button", { name: /Create account/i }));
-    expect(screen.getByRole("alert")).toHaveTextContent(
+    expect(await screen.findByRole("alert")).toHaveTextContent(
       "Password must be at least 8 characters.",
     );
 
     await user.clear(screen.getByLabelText(/^Password/i));
     await user.type(screen.getByLabelText(/^Password/i), "Password123!");
     await user.click(screen.getByRole("button", { name: /Create account/i }));
-    expect(screen.getByRole("alert")).toHaveTextContent(
+    expect(await screen.findByRole("alert")).toHaveTextContent(
       "Passwords do not match.",
     );
   });

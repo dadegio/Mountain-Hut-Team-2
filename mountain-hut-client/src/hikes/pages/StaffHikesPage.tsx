@@ -58,7 +58,6 @@ function telHref(phone: string): string {
   return `tel:${phone.replace(/[^\d+]/g, "")}`;
 }
 
-function StaffHikeCard({ hike, group, overdueHours }: { hike: StaffHike; group: Group; overdueHours?: number }) {
 // The party size counts the hiker. Same wording as My Hikes, "Hiker alone" for staff.
 function partyLabel(partySize: number, members?: PartyMember[]): string {
   const size = partySizeLabel(partySize, "Hiker alone");
@@ -69,10 +68,12 @@ function partyLabel(partySize: number, members?: PartyMember[]): string {
 function StaffHikeCard({
   hike,
   group,
+  overdueHours,
   members,
 }: {
   hike: StaffHike;
   group: Group;
+  overdueHours?: number;
   members?: PartyMember[];
 }) {
   return (
@@ -203,8 +204,13 @@ function HikeList({
   return (
     <ul aria-label={label} className={`space-y-2 overflow-y-auto pr-1 ${maxHeight}`}>
       {hikes.map((hike) => (
-        <StaffHikeCard key={hike.id} hike={hike} group={group} overdueHours={overdueHours?.get(hike.id)} />
-        <StaffHikeCard key={hike.id} hike={hike} group={group} members={members[hike.id]} />
+        <StaffHikeCard
+          key={hike.id}
+          hike={hike}
+          group={group}
+          overdueHours={overdueHours?.get(hike.id)}
+          members={members[hike.id]}
+        />
       ))}
     </ul>
   );
