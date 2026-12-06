@@ -112,6 +112,8 @@ export const userRoutes: FastifyPluginAsync = async (server) => {
           surname: null,
           phoneNumber: body.phoneNumber ?? null,
           type: body.type,
+          notes: body.notes ?? null,
+          emergencyContact: body.emergencyContact ?? null,
         });
 
         return reply
@@ -145,6 +147,8 @@ export const userRoutes: FastifyPluginAsync = async (server) => {
         surname: body.surname,
         phoneNumber: body.phoneNumber,
         type: body.type,
+        notes: body.notes ?? null,
+        emergencyContact: body.emergencyContact ?? null,
       });
 
       // send mail with randomly generated password to temporary users

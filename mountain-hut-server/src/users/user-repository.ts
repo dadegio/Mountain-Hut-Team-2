@@ -1,6 +1,7 @@
-import { db } from "../db/database.ts";
 import { eq, and, SQL, type InferSelectModel, sql } from "drizzle-orm";
-import { usersTable, type UserType } from "../db/schema.ts";
+
+import { db } from "#src/db/database";
+import { usersTable, type UserType } from "#src/db/schema";
 
 export interface UserData {
   email: string | null;
@@ -9,6 +10,8 @@ export interface UserData {
   surname: string | null;
   phoneNumber: string | null;
   type: UserType;
+  notes?: string | null;
+  emergencyContact?: string | null;
 }
 
 export type User = InferSelectModel<typeof usersTable>;

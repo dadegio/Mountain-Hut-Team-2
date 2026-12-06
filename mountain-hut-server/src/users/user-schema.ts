@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { emailField, nameField, phoneField } from "../shared/fields.ts";
+import { emailField, nameField, phoneField, phoneFormat } from "../shared/fields.ts";
 
 //
 // QUERY
@@ -26,6 +26,8 @@ const contactFields = z.object({
   name: nameField("Name"),
   surname: nameField("Surname"),
   phoneNumber: phoneField,
+  notes: z.string().optional(),
+  emergencyContact: phoneFormat.optional(),
 });
 
 export const standardUserCreationSchema = contactFields.extend({
@@ -41,6 +43,8 @@ export const throwawayUserCreationSchema = z.object({
   name: nameField("Name"),
   phoneNumber: phoneField.nullable().optional(),
   type: z.literal("THROWAWAY"),
+  notes: z.string().optional(),
+  emergencyContact: phoneFormat.optional(),
 });
 
 export const userCreationSchema = z.discriminatedUnion("type", [
@@ -58,6 +62,8 @@ const baseUser = {
   id: z.number(),
   name: z.string(),
   phoneNumber: z.string().nullable(),
+  notes: z.string().nullable().optional(),
+  emergencyContact: z.string().nullable().optional(),
 };
 
 const standardUserSchema = z.object({

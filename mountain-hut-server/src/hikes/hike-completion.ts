@@ -19,7 +19,9 @@ export function hikeOutcome(
   return hike.completedAt < hike.departureAt ? "CANCELLED" : "COMPLETED";
 }
 
-export function withOutcome<T extends Pick<HikeRow, "departureAt" | "completedAt">>(hike: T) {
+export function withOutcome<
+  T extends Pick<HikeRow, "departureAt" | "completedAt">,
+>(hike: T) {
   return { ...hike, outcome: hikeOutcome(hike) };
 }
 

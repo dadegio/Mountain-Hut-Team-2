@@ -3,7 +3,14 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { StatusCodes } from "http-status-codes";
 import { z } from "zod";
 
-import { requireHiker, requireStaff } from "#src/shared/hooks/require-role";
+import { hikeIdParamsSchema, hikePartySchema } from "./party-validation.ts";
+import { listHikeParty, replaceHikeParty } from "./party-members.ts";
+
+import {
+  requireAccount,
+  requireHiker,
+  requireStaff,
+} from "#src/shared/hooks/require-role";
 import { validateHikeChronology } from "#src/hikes/hike-validation";
 import {
   hikeParamsSchema,
@@ -35,6 +42,71 @@ export const hikeRoutes: FastifyPluginAsync = async (server) => {
       return reply
         .status(StatusCodes.OK)
         .send(await HikeRepository.listRegisteredHikes(request.query));
+    },
+  );
+
+  typed.get(
+    "/:id/party-members",
+    {
+      preHandler: requireAccount,
+      schema: {
+        tags: ["Hikes"],
+        summary: "Get hike party size and companion details",
+        description: `
+Returns the total party size and the list of additional companions registered for a hike.
+
+- Hikers can view only their own hikes, while employees and managers can view any hike.
+- Returns 404 if the hike does not exist or is not accessible to the caller.
+`,
+        params: hikeIdParamsSchema,
+      },
+    },
+    async (request, reply) => {
+      const ownerId =
+        request.user!.type === "HIKER" ? request.user!.id : undefined;
+      const party = await listHikeParty(request.params.id, ownerId);
+
+      if (!party) {
+        return reply
+          .status(StatusCodes.NOT_FOUND)
+          .send({ error: "Hike not found" });
+      }
+
+      return reply.status(StatusCodes.OK).send(party);
+    },
+  );
+
+  typed.put(
+    "/:id/party-members",
+    {
+      preHandler: requireHiker,
+      schema: {
+        tags: ["Hikes"],
+        summary: "Replace hike party size and companion details",
+        description: `
+Updates the total party size and replaces the list of additional companions for a hike owned by the authenticated hiker.
+
+- Accepts up to partySize - 1 additional members (with required name and optional surname and phone number), or an empty list to reset to a solo hike.
+- Returns 404 if the hike does not exist or belongs to another hiker.
+`,
+        params: hikeIdParamsSchema,
+        body: hikePartySchema,
+      },
+    },
+    async (request, reply) => {
+      const party = await replaceHikeParty(
+        request.params.id,
+        request.user!.id,
+        request.body,
+      );
+
+      if (!party) {
+        return reply
+          .status(StatusCodes.NOT_FOUND)
+          .send({ error: "Hike not found" });
+      }
+
+      return reply.status(StatusCodes.OK).send(party);
     },
   );
 

@@ -1,4 +1,4 @@
-# Sprint 1 Retrospective - Team 02
+# Sprint 2 Retrospective - Team 02
 
 ## 1. Process Measures
 

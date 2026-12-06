@@ -14,6 +14,7 @@ import {
 
 import { db } from "#src/db/database";
 import {
+  hikePartyMembersTable,
   hikesTable,
   scheduledNotificationsTable,
   usersTable,
@@ -29,35 +30,45 @@ export class HikeRepository {
     // hike is the one with the highest id
     const newHikeId = sql<number>`(SELECT max(${hikesTable.id}) FROM ${hikesTable})`;
 
-    // A batch, not db.transaction: with libsql a transaction runs on a separate
-    // connection, and a write arriving meanwhile (another registration, the
-    // overdue scheduler) fails with SQLITE_BUSY. A batch is atomic as well,
-    // so a hike is never saved without its overdue jobs (MH-198).
-    const [[hike]] = await db.batch([
-      db
-        .insert(hikesTable)
-        .values({
-          userId,
-          departureAt: new Date(input.departureAt).toISOString(),
-          expectedReturnAt,
-          destination: input.destination,
-          routeDescription: input.routeDescription,
-          intermediatePoints: input.intermediatePoints ?? [],
-          emergencyContactPhone: input.emergencyContactPhone ?? null,
-        })
-        .returning(),
-      db
-        .insert(scheduledNotificationsTable)
-        .values(
-          buildOverdueNotificationJobs(0, expectedReturnAt).map((job) => ({
-            ...job,
-            hikeId: newHikeId,
-          })),
-        )
-        .onConflictDoNothing(),
-    ]);
+    const insertHike = db
+      .insert(hikesTable)
+      .values({
+        userId,
+        departureAt: new Date(input.departureAt).toISOString(),
+        expectedReturnAt,
+        destination: input.destination,
+        routeDescription: input.routeDescription,
+        intermediatePoints: input.intermediatePoints ?? [],
+        emergencyContactPhone: input.emergencyContactPhone ?? null,
+        partySize: input.party?.partySize ?? 1,
+      })
+      .returning();
+
+    const insertJobs = db
+      .insert(scheduledNotificationsTable)
+      .values(
+        buildOverdueNotificationJobs(0, expectedReturnAt).map((job) => ({
+          ...job,
+          hikeId: newHikeId,
+        })),
+      )
+      .onConflictDoNothing();
+
+    if (input.party?.members.length) {
+      const insertMembers = db.insert(hikePartyMembersTable).values(
+        input.party.members.map((member) => ({
+          ...member,
+          hikeId: newHikeId,
+        })),
+      );
+      const [[hike]] = await db.batch([insertHike, insertJobs, insertMembers]);
+      return hike;
+    }
+
+    const [[hike]] = await db.batch([insertHike, insertJobs]);
     return hike;
   }
+  
 
   /**
    * MH-183: a hiker cannot be on two hikes at the same time.
@@ -107,6 +118,7 @@ export class HikeRepository {
         routeDescription: hikesTable.routeDescription,
         intermediatePoints: hikesTable.intermediatePoints,
         emergencyContactPhone: hikesTable.emergencyContactPhone,
+        partySize: hikesTable.partySize,
         createdAt: hikesTable.createdAt,
         completedAt: hikesTable.completedAt,
         hikerName: usersTable.name,

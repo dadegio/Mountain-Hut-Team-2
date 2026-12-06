@@ -74,6 +74,8 @@ describe("API call to change user account information: POST /reset-password", ()
         surname: "Hiker",
         phoneNumber: "+39111222333",
         type: "TEMPORARY",
+        notes: null,
+        emergencyContact: null,
       });
 
       vi.mocked(UserRepository.updateUser).mockResolvedValue(true);
@@ -101,6 +103,8 @@ describe("API call to change user account information: POST /reset-password", ()
         surname: "Hiker",
         phoneNumber: "+39111222333",
         type: "HIKER", // Promoted!
+        notes: null,
+        emergencyContact: null,
       });
 
       // Verify security confirmation email is sent
@@ -137,6 +141,8 @@ describe("API call to change user account information: POST /reset-password", ()
         surname: "User",
         phoneNumber: "+39123456",
         type: "HIKER",
+        notes: null,
+        emergencyContact: null,
       });
 
       vi.mocked(UserRepository.updateUser).mockResolvedValue(true);
@@ -183,6 +189,8 @@ describe("API call to change user account information: POST /reset-password", ()
         surname: "Explorer",
         phoneNumber: "+39111222333",
         type: "HIKER",
+        notes: null,
+        emergencyContact: null,
       });
 
       const res = await app.inject({

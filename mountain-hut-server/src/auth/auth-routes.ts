@@ -4,21 +4,21 @@ import argon2 from "argon2";
 import { StatusCodes } from "http-status-codes";
 import { z } from "zod";
 
-import { UserRepository } from "../users/user-repository.ts";
-import { userResponseSchema } from "../users/user-schema.ts";
+import { env } from "#src/config";
+import { UserRepository } from "#src/users/user-repository";
+import { userResponseSchema } from "#src/users/user-schema";
 import {
   registerSchema,
   loginSchema,
   forgotPasswordSchema,
   resetPasswordSchema,
-} from "./auth-schema.ts";
-import { PasswordResetRepository } from "./auth-repository.ts";
-import { env } from "../config.ts";
+} from "#src/auth/auth-schema";
+import { PasswordResetRepository } from "#src/auth/auth-repository";
 import {
   renderPasswordResetEmail,
   renderPasswordChangedConfirmationEmail,
-} from "../notifications/utils.ts";
-import { emailSender } from "../notifications/sender.ts";
+} from "#src/notifications/utils";
+import { emailSender } from "#src/notifications/sender";
 
 export const authRoutes: FastifyPluginAsync = async (server) => {
   const typed = server.withTypeProvider<ZodTypeProvider>();
@@ -66,6 +66,8 @@ export const authRoutes: FastifyPluginAsync = async (server) => {
         surname: request.body.surname,
         phoneNumber: request.body.phoneNumber,
         type: "HIKER",
+        notes: request.body.notes ?? null,
+        emergencyContact: request.body.emergencyContact ?? null,
       });
 
       return reply
