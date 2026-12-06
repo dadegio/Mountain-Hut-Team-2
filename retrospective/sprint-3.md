@@ -113,9 +113,8 @@ $$
 
 
 We allocated dedicated technical tasks to fix SonarQube issues, generate OpenAPI documentation automatically and resolve account, booking, menu and slot validation bugs identified during the previous sprint.
-- Total hours estimated at sprint planning: 2h 45m
-- Total hours spent: 2h 35m
-
+- Total hours estimated at sprint planning: 2h 30m
+- Total hours spent: 3h 35m
 
 ## 3. Assessment
 
