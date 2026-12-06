@@ -14,7 +14,7 @@ import {
   loadBookingDraft,
   saveBookingDraft,
 } from "../storage/booking-draft.ts";
-import type { SlotAvailability } from "../types/availability.ts";
+import type { Allocation, SlotAvailability } from "../types/availability.ts";
 import {
   BOOKING_DEADLINE_MS,
   MAX_PARTY_SIZE,
@@ -49,6 +49,15 @@ function formatLongDate(s: string): string {
     month: "long",
     year: "numeric",
   });
+}
+
+function formatAllocation(allocation: Allocation[]): string {
+  if (allocation.length === 1) {
+    const { code, seats } = allocation[0];
+    return `1 table: ${code} (${seats} ${seats === 1 ? "seat" : "seats"})`;
+  }
+  const split = allocation.map((a) => `${a.code} (${a.seats})`).join(" + ");
+  return `${allocation.length} tables: ${split} seats`;
 }
 
 // UX hint only: the backend enforces the real deadline
@@ -574,13 +583,26 @@ export default function BookingPage() {
           {/* Summary + submit pushed to the bottom of the right column */}
           <div className="mt-auto space-y-3">
             {selectedSlot && (
-              <p className="flex items-center gap-3 rounded-xl bg-green-50 border border-green-200 px-4 py-3 text-base text-green-900 animate-pop-in">
-                <Icon name="check" className="w-5 h-5 text-green-700" />
-                <span>
-                  {formatLongDate(date)} · {selectedSlot.from}–{selectedSlot.to}{" "}
-                  · {partySize} {partySize === 1 ? "person" : "people"}
-                </span>
-              </p>
+              <div className="flex items-start gap-3 rounded-xl bg-green-50 border border-green-200 px-4 py-3 text-base text-green-900 animate-pop-in">
+                <Icon
+                  name="check"
+                  className="w-5 h-5 mt-0.5 shrink-0 text-green-700"
+                />
+                <div className="space-y-0.5">
+                  <p>
+                    {formatLongDate(date)} · {selectedSlot.from}–
+                    {selectedSlot.to} · {partySize}{" "}
+                    {partySize === 1 ? "person" : "people"}
+                  </p>
+                  {selectedSlot.allocation &&
+                    selectedSlot.allocation.length > 0 && (
+                      <p className="flex items-center gap-1.5 text-sm text-green-800">
+                        <Icon name="tables" className="w-4 h-4 shrink-0" />
+                        <span>{formatAllocation(selectedSlot.allocation)}</span>
+                      </p>
+                    )}
+                </div>
+              </div>
             )}
 
             {formError && (
