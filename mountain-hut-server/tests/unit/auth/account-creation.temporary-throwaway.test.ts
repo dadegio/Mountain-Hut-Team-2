@@ -15,6 +15,7 @@ import { emailSender } from "../../../src/notifications/sender.ts";
 vi.mock("../../../src/users/user-repository.ts", () => ({
   UserRepository: {
     getUserByEmail: vi.fn(),
+    getUserByPhoneNumber: vi.fn(),
     saveUser: vi.fn(),
     getUserById: vi.fn(),
     updateUser: vi.fn(),
@@ -77,6 +78,8 @@ describe("Account creation API: standard, temporary, and throwaway accounts", ()
         surname: data.surname,
         phoneNumber: data.phoneNumber,
         type: data.type,
+        notes: data.notes ?? null,
+        emergencyContact: data.emergencyContact ?? null,
       }));
 
       const app = await createTestApp();
@@ -103,6 +106,8 @@ describe("Account creation API: standard, temporary, and throwaway accounts", ()
           surname: "Verdi",
           phoneNumber: "+39333000111",
           type: "HIKER",
+          notes: null,
+          emergencyContact: null,
         });
         expect(res.json()).toEqual({
           id: 101,
@@ -111,6 +116,8 @@ describe("Account creation API: standard, temporary, and throwaway accounts", ()
           surname: "Verdi",
           phoneNumber: "+39333000111",
           type: "HIKER",
+          notes: null,
+          emergencyContact: null,
         });
       } finally {
         await app.close();
@@ -126,6 +133,8 @@ describe("Account creation API: standard, temporary, and throwaway accounts", ()
         surname: "User",
         phoneNumber: null,
         type: "HIKER",
+        notes: null,
+        emergencyContact: null,
       });
 
       const app = await createTestApp();
@@ -138,15 +147,95 @@ describe("Account creation API: standard, temporary, and throwaway accounts", ()
             name: "New",
             surname: "User",
             email: "existing@example.com",
-            phoneNumber: "+39111",
+            phoneNumber: "+39333000222",
             password: "password123",
           },
         });
 
         expect(res.statusCode).toBe(StatusCodes.CONFLICT);
         expect(res.json()).toEqual({
-          message: "An account with this email already exists",
+          error: "An account with this email already exists",
         });
+        expect(UserRepository.saveUser).not.toHaveBeenCalled();
+      } finally {
+        await app.close();
+      }
+    });
+
+    it("creates a standard hiker account with optional notes and emergencyContact kept as typed", async () => {
+      vi.mocked(UserRepository.getUserByEmail).mockResolvedValue(null);
+      vi.mocked(UserRepository.getUserByPhoneNumber).mockResolvedValue(null);
+      vi.mocked(UserRepository.saveUser).mockImplementation(async (data) => ({
+        id: 102,
+        email: data.email,
+        passwordHash: data.passwordHash,
+        name: data.name,
+        surname: data.surname,
+        phoneNumber: data.phoneNumber,
+        type: data.type,
+        notes: data.notes ?? null,
+        emergencyContact: data.emergencyContact ?? null,
+      }));
+
+      const app = await createTestApp();
+      try {
+        const res = await app.inject({
+          method: "POST",
+          url: "/register",
+          payload: {
+            name: "Giulia",
+            surname: "Verdi",
+            email: "giulia.notes@example.com",
+            phoneNumber: "+39333000112",
+            password: "password123",
+            notes: "Vegetarian, allergic to peanuts",
+            emergencyContact: "+39 333-111-2222",
+          },
+        });
+
+        expect(res.statusCode).toBe(StatusCodes.CREATED);
+        expect(UserRepository.saveUser).toHaveBeenCalledWith({
+          email: "giulia.notes@example.com",
+          passwordHash: "hashed_password123",
+          name: "Giulia",
+          surname: "Verdi",
+          phoneNumber: "+39333000112",
+          type: "HIKER",
+          notes: "Vegetarian, allergic to peanuts",
+          emergencyContact: "+39 333-111-2222",
+        });
+        expect(res.json()).toEqual({
+          id: 102,
+          email: "giulia.notes@example.com",
+          name: "Giulia",
+          surname: "Verdi",
+          phoneNumber: "+39333000112",
+          type: "HIKER",
+          notes: "Vegetarian, allergic to peanuts",
+          emergencyContact: "+39 333-111-2222",
+        });
+      } finally {
+        await app.close();
+      }
+    });
+
+    it("returns 400 Bad Request if emergencyContact has an invalid phone format", async () => {
+      const app = await createTestApp();
+      try {
+        const res = await app.inject({
+          method: "POST",
+          url: "/register",
+          payload: {
+            name: "Giulia",
+            surname: "Verdi",
+            email: "giulia.invalid@example.com",
+            phoneNumber: "+39333000113",
+            password: "password123",
+            emergencyContact: "not-a-phone",
+          },
+        });
+
+        expect(res.statusCode).toBe(StatusCodes.BAD_REQUEST);
         expect(UserRepository.saveUser).not.toHaveBeenCalled();
       } finally {
         await app.close();
@@ -184,6 +273,8 @@ describe("Account creation API: standard, temporary, and throwaway accounts", ()
         surname: "Rossi",
         phoneNumber: "+39333111222",
         type: "TEMPORARY",
+        notes: null,
+        emergencyContact: null,
       });
 
       const app = await createTestApp();
@@ -219,6 +310,8 @@ describe("Account creation API: standard, temporary, and throwaway accounts", ()
         surname: "Verdi",
         phoneNumber: "+39333999888",
         type: "HIKER",
+        notes: null,
+        emergencyContact: null,
       });
 
       const app = await createTestApp();

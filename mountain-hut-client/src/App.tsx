@@ -4,9 +4,10 @@ import { AuthProvider, RequireRole, LoginPage, RegisterPage, ForgotPasswordPage,
 import { BookingPage, EmployeeReservationPage, MyBookingsPage } from "./booking/index.ts";
 import { EmployeeSlotsPage } from "./slots/index.ts";
 import { ManageMenusPage } from "./menus/index.ts";
-import { RegisterHikePage, MyHikesPage } from "./hikes/index.ts";
 import { MealsPage } from "./meals/index.ts";
-const STAFF = ["EMPLOYEE", "MANAGER"];
+import { RegisterHikePage, MyHikesPage, StaffHikesPage } from "./hikes/index.ts";
+import { EmployeeDashboardPage } from "./dashboard/index.ts";
+const STAFF = ["EMPLOYEE", "WARDEN"];
 
 function App() {
   return (
@@ -32,11 +33,13 @@ function App() {
               <Route path="my-hikes" element={<MyHikesPage />} />
             </Route>
 
-            {/* employees and managers only */}
+            {/* employees and wardens only */}
             <Route element={<RequireRole allow={STAFF} />}>
+              <Route path="employee" element={<EmployeeDashboardPage />} />
               <Route path="employee/slots" element={<EmployeeSlotsPage />} />
               <Route path="employee/menus" element={<ManageMenusPage />} />
               <Route path="employee/reservations" element={<EmployeeReservationPage />} />
+              <Route path="employee/hikes" element={<StaffHikesPage />} />
             </Route>
 
             <Route path="*" element={<NotFoundPage />} />

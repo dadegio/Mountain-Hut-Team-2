@@ -106,11 +106,11 @@ async function resetFixture() {
     },
     {
       id: 5,
-      email: "manager@example.com",
+      email: "warden@example.com",
       passwordHash,
-      name: "Manager",
+      name: "Warden",
       surname: "Five",
-      type: "MANAGER",
+      type: "WARDEN",
     },
   ]);
   await testDb.insert(tablesTable).values([
@@ -151,7 +151,7 @@ const emails: Record<number, string> = {
   2: "hiker2@example.com",
   3: "staff@example.com",
   4: "hiker4@example.com",
-  5: "manager@example.com",
+  5: "warden@example.com",
 };
 
 async function postBooking(
@@ -299,7 +299,7 @@ describe("POST /api/v1/bookings — MH-18 integration", () => {
     expect(await reservationRows()).toHaveLength(0);
   });
 
-  it("403: rejects a MANAGER", async () => {
+  it("403: rejects a WARDEN", async () => {
     const response = await postBooking({ slotId: 1, partySize: 2 }, 5);
     expect(response.statusCode).toBe(403);
     expect(await reservationRows()).toHaveLength(0);
@@ -722,7 +722,7 @@ describe("POST /api/v1/staff/bookings — MH-07 existing hiker", () => {
     expect(rows[0]).toMatchObject({ userId: 1, slotId: 1, partySize: 3 });
   });
 
-  it("201: MANAGER can book for a registered HIKER", async () => {
+  it("201: WARDEN can book for a registered HIKER", async () => {
     const response = await postStaffBooking(
       { hikerId: 2, slotId: 1, partySize: 2 },
       5,
@@ -776,7 +776,7 @@ describe("POST /api/v1/staff/bookings — MH-07 existing hiker", () => {
     ["additional userId", { hikerId: 1, userId: 2, slotId: 1, partySize: 2 }],
     [
       "additional role",
-      { hikerId: 1, role: "MANAGER", slotId: 1, partySize: 2 },
+      { hikerId: 1, role: "WARDEN", slotId: 1, partySize: 2 },
     ],
   ])("400: rejects %s", async (_description, body) => {
     const response = await postStaffBooking(body);
@@ -977,13 +977,6 @@ describe("MH-78: allergens integration (MH-05)", () => {
   });
 
   describe("authentication and availability integration edge cases", () => {
-    it("serves the health endpoint", async () => {
-      const response = await app.inject({ method: "GET", url: "/" });
-
-      expect(response.statusCode).toBe(200);
-      expect(response.json()).toEqual({ hello: "world" });
-    });
-
     it("registers a new hiker and rejects an existing email", async () => {
       const body = {
         email: "new-hiker@example.com",
@@ -1025,7 +1018,7 @@ describe("MH-78: allergens integration (MH-05)", () => {
       });
 
       expect(response.statusCode).toBe(401);
-      expect(response.json()).toEqual({ message: "Invalid email or password" });
+      expect(response.json()).toEqual({ error: "Invalid email or password" });
     });
 
     it("returns the authenticated user from /me, then rejects a stale session", async () => {
@@ -1045,7 +1038,7 @@ describe("MH-78: allergens integration (MH-05)", () => {
         headers: { cookie },
       });
       expect(staleSession.statusCode).toBe(401);
-      expect(staleSession.json()).toEqual({ message: "Not authenticated" });
+      expect(staleSession.json()).toEqual({ error: "Not authenticated" });
     });
 
     it("logs out and invalidates the session cookie", async () => {

@@ -1,62 +1,258 @@
-import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
-import { registerHike, listMyHikes, listRegisteredHikes } from "./hikes.ts";
-import { registerHikeSchema, validateHikeChronology } from "./hike-validation.ts";
+import type { FastifyPluginAsync } from "fastify";
+import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import { StatusCodes } from "http-status-codes";
+import { z } from "zod";
 
-function requireRole(
-  request: FastifyRequest,
-  reply: FastifyReply,
-  allowed: readonly string[],
-) {
-  if (!request.user) {
-    reply.status(401).send({ error: "Authentication required" });
-    return false;
-  }
-  if (!allowed.includes(request.user.type)) {
-    reply.status(403).send({ error: "Insufficient permissions" });
-    return false;
-  }
-  return true;
-}
+import { hikeIdParamsSchema, hikePartySchema } from "./party-validation.ts";
+import { listHikeParty, replaceHikeParty } from "./party-members.ts";
 
-export async function hikeRoutes(app: FastifyInstance) {
-  app.post("/hikes", async (request, reply) => {
-    if (!requireRole(request, reply, ["HIKER"])) return;
-    const parsed = registerHikeSchema.safeParse(request.body);
-    if (!parsed.success) {
-      return reply.status(400).send({
-        error: "Invalid request body",
-        details: parsed.error.issues,
-      });
-    }
-    const chronologyError = validateHikeChronology(parsed.data);
-    if (chronologyError) {
-      return reply.status(400).send({ error: chronologyError });
-    }
-    try {
-      return reply.status(201).send(await registerHike(request.user!.id, parsed.data));
-    } catch (error) {
-      request.log.error(error);
-      return reply.status(500).send({ error: "Internal server error" });
-    }
-  });
+import {
+  requireAccount,
+  requireHiker,
+  requireStaff,
+} from "#src/shared/hooks/require-role";
+import { validateHikeChronology } from "#src/hikes/hike-validation";
+import {
+  hikeParamsSchema,
+  overdueNotificationReadSchema,
+  overdueNotificationSchema,
+  registerHikeSchema,
+  staffHikeQuerySchema,
+} from "#src/hikes/hike-schema";
+import { HikeRepository } from "#src/hikes/hike-repository";
+import { completeHike, withOutcome } from "#src/hikes/hike-completion";
+import { OverdueNotificationRepository } from "#src/hikes/overdue-notification-repository";
 
-  app.get("/hikes/mine", async (request, reply) => {
-    if (!requireRole(request, reply, ["HIKER"])) return;
-    try {
-      return reply.status(200).send(await listMyHikes(request.user!.id));
-    } catch (error) {
-      request.log.error(error);
-      return reply.status(500).send({ error: "Internal server error" });
-    }
-  });
+export const hikeRoutes: FastifyPluginAsync = async (server) => {
+  const typed = server.withTypeProvider<ZodTypeProvider>();
 
-  app.get("/hikes", async (request, reply) => {
-    if (!requireRole(request, reply, ["EMPLOYEE", "MANAGER"])) return;
-    try {
-      return reply.status(200).send(await listRegisteredHikes());
-    } catch (error) {
-      request.log.error(error);
-      return reply.status(500).send({ error: "Internal server error" });
-    }
-  });
-}
+  typed.get(
+    "/",
+    {
+      preHandler: requireStaff,
+      schema: {
+        tags: ["Hikes"],
+        summary: "List hikes for hut staff",
+        description:
+          "Roles: `EMPLOYEE`, `WARDEN`. Without filters returns all hikes. Optional departureAt (latest departure) and expectedReturnAt (earliest expected return) are inclusive overlap bounds. status=active includes started, uncompleted hikes, even overdue. Ordered by expected return time, then hike ID; includes hiker contact details.",
+        querystring: staffHikeQuerySchema,
+      },
+    },
+    async (request, reply) => {
+      return reply
+        .status(StatusCodes.OK)
+        .send(await HikeRepository.listRegisteredHikes(request.query));
+    },
+  );
+
+  typed.get(
+    "/:id/party-members",
+    {
+      preHandler: requireAccount,
+      schema: {
+        tags: ["Hikes"],
+        summary: "Get hike party size and companion details",
+        description: `
+Returns the total party size and the list of additional companions registered for a hike.
+
+- Hikers can view only their own hikes, while employees and managers can view any hike.
+- Returns 404 if the hike does not exist or is not accessible to the caller.
+`,
+        params: hikeIdParamsSchema,
+      },
+    },
+    async (request, reply) => {
+      const ownerId =
+        request.user!.type === "HIKER" ? request.user!.id : undefined;
+      const party = await listHikeParty(request.params.id, ownerId);
+
+      if (!party) {
+        return reply
+          .status(StatusCodes.NOT_FOUND)
+          .send({ error: "Hike not found" });
+      }
+
+      return reply.status(StatusCodes.OK).send(party);
+    },
+  );
+
+  typed.put(
+    "/:id/party-members",
+    {
+      preHandler: requireHiker,
+      schema: {
+        tags: ["Hikes"],
+        summary: "Replace hike party size and companion details",
+        description: `
+Updates the total party size and replaces the list of additional companions for a hike owned by the authenticated hiker.
+
+- Accepts up to partySize - 1 additional members (with required name and optional surname and phone number), or an empty list to reset to a solo hike.
+- Returns 404 if the hike does not exist or belongs to another hiker.
+`,
+        params: hikeIdParamsSchema,
+        body: hikePartySchema,
+      },
+    },
+    async (request, reply) => {
+      const party = await replaceHikeParty(
+        request.params.id,
+        request.user!.id,
+        request.body,
+      );
+
+      if (!party) {
+        return reply
+          .status(StatusCodes.NOT_FOUND)
+          .send({ error: "Hike not found" });
+      }
+
+      return reply.status(StatusCodes.OK).send(party);
+    },
+  );
+
+  typed.get(
+    "/mine",
+    {
+      preHandler: requireHiker,
+      schema: {
+        tags: ["Hikes"],
+        summary: "List my registered hikes",
+        description:
+          "Roles: `HIKER`. The account is determined from the session, not request parameters. " +
+            "Each hike has `completedAt` and `outcome` (`COMPLETED`, `CANCELLED`, or null while not confirmed).",
+      },
+    },
+    async (request, reply) => {
+      const hikes = await HikeRepository.listMyHikes(request.user!.id);
+      return reply.status(StatusCodes.OK).send(hikes.map(withOutcome));
+    },
+  );
+
+  typed.post(
+    "/",
+    {
+      preHandler: requireHiker,
+      schema: {
+        tags: ["Hikes"],
+        summary: "Register my planned hike",
+        description:
+          "Roles: `HIKER`. Departure must be in the future, return after departure, and a hike lasts at most 24 hours. " +
+          "It cannot overlap another hike of the same hiker. Date-times must contain Z or an explicit UTC offset.",
+        body: registerHikeSchema,
+      },
+    },
+    async (request, reply) => {
+      const chronologyError = validateHikeChronology(request.body);
+      if (chronologyError) {
+        return reply
+          .status(StatusCodes.BAD_REQUEST)
+          .send({ error: chronologyError });
+      }
+
+      // MH-183: a hiker cannot be on two hikes at the same time
+      const overlapping = await HikeRepository.findOverlappingHike(
+        request.user!.id,
+        request.body.departureAt,
+        request.body.expectedReturnAt,
+      );
+      if (overlapping) {
+        return reply
+          .status(StatusCodes.CONFLICT)
+          .send({ error: "You already have a hike registered at this time" });
+      }
+
+      const hike = await HikeRepository.registerHike(
+        request.user!.id,
+        request.body,
+      );
+      return reply.status(StatusCodes.CREATED).send(withOutcome(hike));
+    },
+  );
+
+  typed.patch(
+    "/:id/complete",
+    {
+      preHandler: requireHiker,
+      schema: {
+        tags: ["Hikes"],
+        summary: "Mark my hike as completed",
+        description:
+          "Roles: `HIKER`. Sets `completedAt` to the current time. No request body. " +
+          "Doing it before the planned departure means the hike is cancelled, and `outcome` is `CANCELLED`; " +
+          "otherwise it is `COMPLETED`. 404 if the hike does not exist or belongs to another hiker, " +
+          "409 if it was already completed or cancelled (nothing changes).",
+        operationId: "completeHike",
+        params: hikeParamsSchema,
+      },
+    },
+    async (request, reply) => {
+      const result = await completeHike(request.params.id, request.user!.id);
+      switch (result.status) {
+        case "not-found":
+          return reply
+            .status(StatusCodes.NOT_FOUND)
+            .send({ error: "Hike not found" });
+        case "already-completed":
+          return reply
+            .status(StatusCodes.CONFLICT)
+            .send({ error: "Hike already completed or cancelled" });
+        case "completed":
+          return reply.status(StatusCodes.OK).send(result.hike);
+      }
+    },
+  );
+
+  // MH-204: staff-only overdue hike alerts (unread & not yet completed)
+  typed.get(
+    "/overdue-notifications",
+    {
+      preHandler: requireStaff,
+      schema: {
+        tags: ["Hikes"],
+        summary: "List unread overdue hike notifications",
+        description:
+          "Roles: `EMPLOYEE`, `WARDEN`. Returns unread in-app overdue alerts for hikes that are still active (not completed or cancelled), newest first.",
+        operationId: "listUnreadOverdueNotifications",
+        response: {
+          [StatusCodes.OK]: z.array(overdueNotificationSchema),
+        },
+      },
+    },
+    async (_request, reply) => {
+      const alerts = await OverdueNotificationRepository.listUnread();
+      return reply.status(StatusCodes.OK).send(alerts);
+    },
+  );
+
+  typed.patch(
+    "/overdue-notifications/:id/read",
+    {
+      preHandler: requireStaff,
+      schema: {
+        tags: ["Hikes"],
+        summary: "Mark an overdue hike notification as read",
+        description:
+          "Roles: `EMPLOYEE`, `WARDEN`. Marks a single overdue notification as read for all staff.",
+        operationId: "markOverdueNotificationRead",
+        params: hikeParamsSchema,
+        response: {
+          [StatusCodes.OK]: overdueNotificationReadSchema,
+          [StatusCodes.NOT_FOUND]: z.object({ error: z.string() }),
+        },
+      },
+    },
+    async (request, reply) => {
+      const updated = await OverdueNotificationRepository.markAsRead(
+        request.params.id,
+      );
+      if (!updated) {
+        return reply
+          .status(StatusCodes.NOT_FOUND)
+          .send({ error: "Overdue notification not found" });
+      }
+      return reply
+        .status(StatusCodes.OK)
+        .send({ id: request.params.id, read: true });
+    },
+  );
+};

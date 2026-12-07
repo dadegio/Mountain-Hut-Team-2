@@ -52,6 +52,8 @@ describe("userRoutes: query registered users by name, surname, email, phone", ()
       surname: "Rossi",
       phoneNumber: "+39333111222",
       type: "HIKER",
+      notes: null,
+      emergencyContact: null,
     });
 
     const app = await createTestApp();
@@ -71,6 +73,8 @@ describe("userRoutes: query registered users by name, surname, email, phone", ()
           surname: "Rossi",
           phoneNumber: "+39333111222",
           type: "HIKER",
+          notes: null,
+          emergencyContact: null,
         },
       ]);
     } finally {
@@ -88,6 +92,8 @@ describe("userRoutes: query registered users by name, surname, email, phone", ()
         surname: "Rossi",
         phoneNumber: "+39333111222",
         type: "HIKER",
+        notes: null,
+        emergencyContact: null,
       },
       {
         id: 12,
@@ -97,6 +103,8 @@ describe("userRoutes: query registered users by name, surname, email, phone", ()
         surname: "Rossi",
         phoneNumber: null,
         type: "TEMPORARY",
+        notes: null,
+        emergencyContact: null,
       },
     ]);
 
@@ -127,6 +135,8 @@ describe("userRoutes: query registered users by name, surname, email, phone", ()
       surname: null,
       phoneNumber: "+39333999888",
       type: "THROWAWAY",
+      notes: null,
+      emergencyContact: null,
     });
 
     const app = await createTestApp();
@@ -146,6 +156,8 @@ describe("userRoutes: query registered users by name, surname, email, phone", ()
           surname: null,
           phoneNumber: "+39333999888",
           type: "THROWAWAY",
+          notes: null,
+          emergencyContact: null,
         },
       ]);
     } finally {
@@ -164,7 +176,7 @@ describe("userRoutes: query registered users by name, surname, email, phone", ()
       });
 
       expect(res.statusCode).toBe(StatusCodes.NOT_FOUND);
-      expect(res.json()).toEqual({ message: "User Not Found" });
+      expect(res.json()).toEqual({ error: "User Not Found" });
     } finally {
       await app.close();
     }
@@ -181,7 +193,7 @@ describe("userRoutes: query registered users by name, surname, email, phone", ()
       });
 
       expect(res.statusCode).toBe(StatusCodes.NOT_FOUND);
-      expect(res.json()).toEqual({ message: "User Not Found" });
+      expect(res.json()).toEqual({ error: "User Not Found" });
     } finally {
       await app.close();
     }

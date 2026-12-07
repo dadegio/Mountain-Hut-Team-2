@@ -42,13 +42,13 @@ const thirdWeekStart = addUtcDays(sourceWeekStart, 14);
 const password = "copy-week-test-passphrase";
 let passwordHash = "";
 let employeeCookie = "";
-let managerCookie = "";
+let wardenCookie = "";
 let hikerCookie = "";
 
 async function createUsers() {
   for (const [email, role] of [
     ["employee@copy.test", "EMPLOYEE"],
-    ["manager@copy.test", "MANAGER"],
+    ["warden@copy.test", "WARDEN"],
     ["hiker@copy.test", "HIKER"],
   ]) {
     await client.execute({
@@ -110,7 +110,7 @@ beforeAll(async () => {
   passwordHash = await argon2.hash(password);
   await createUsers();
   employeeCookie = await login("employee@copy.test");
-  managerCookie = await login("manager@copy.test");
+  wardenCookie = await login("warden@copy.test");
   hikerCookie = await login("hiker@copy.test");
 });
 
@@ -185,12 +185,12 @@ describe("MH-125 / MH-144 POST /api/v1/slots/copy-week", () => {
     expect(response.json().copiedSlots).toBe(3);
   });
 
-  it("accepts a manager and denies hikers and anonymous callers", async () => {
+  it("accepts a warden and denies hikers and anonymous callers", async () => {
     await seedSourceWeek();
     expect((await copyWeek({}, "")).statusCode).toBe(401);
     expect((await copyWeek({}, hikerCookie)).statusCode).toBe(403);
     expect(await countRows("slots")).toBe(3);
-    expect((await copyWeek({}, managerCookie)).statusCode).toBe(201);
+    expect((await copyWeek({}, wardenCookie)).statusCode).toBe(201);
   });
 
   it.each([

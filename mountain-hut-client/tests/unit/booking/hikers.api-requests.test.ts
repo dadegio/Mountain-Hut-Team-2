@@ -103,7 +103,7 @@ describe('searchHikers', () => {
 
   it.each([
     [401, 'Authentication required'],
-    [403, 'Only employees and managers can search users'],
+    [403, 'Only employees and wardens can search users'],
     [500, 'Internal server error'],
   ])('reports a %i from the API', async (status, error) => {
     vi.stubGlobal('fetch', vi.fn(async () => response(status, { error })))

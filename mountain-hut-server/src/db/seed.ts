@@ -3,6 +3,7 @@ import argon2 from "argon2";
 import * as schema from "./schema.ts";
 import { db } from "./database.ts";
 import { passwordResetTokensTable } from "./schema.ts";
+import { buildOverdueNotificationJobs } from "../hikes/overdue-notifications.ts";
 
 // "YYYY-MM-DD" of today + offset days, so demo slots are always in the future
 function dayFromToday(offset: number): string {
@@ -64,6 +65,13 @@ async function main() {
         surname: "Employee",
         type: "EMPLOYEE",
       },
+      {
+        email: "warden@example.com",
+        passwordHash: await argon2.hash("warden"),
+        name: "Test",
+        surname: "Warden",
+        type: "WARDEN",
+      },
     ])
     .returning();
 
@@ -99,6 +107,7 @@ async function main() {
 
   const tomorrow = dayFromToday(1);
   const dayAfter = dayFromToday(2);
+  const editableDay = dayFromToday(4);
   const insertedSlots = await db
     .insert(schema.timeSlotTable)
     .values([
@@ -106,6 +115,8 @@ async function main() {
       { date: tomorrow, from: "13:00", to: "14:00" },
       { date: tomorrow, from: "19:00", to: "21:00" },
       { date: dayAfter, from: "12:00", to: "14:00" },
+      { date: editableDay, from: "12:00", to: "13:00" },
+      { date: editableDay, from: "13:00", to: "14:00" },
     ])
     .returning();
 
@@ -115,6 +126,8 @@ async function main() {
     ["T3", "T4", "T5"],
     ["T1", "T2", "T3", "T4", "T5", "T6"],
     ["T3", "T4", "T6"],
+    ["T1", "T2", "T3", "T4", "T5", "T6"],
+    ["T3", "T4", "T5"],
   ];
   await db.insert(schema.tableAvailabilityTable).values(
     insertedSlots.flatMap((slot, i) =>
@@ -400,6 +413,54 @@ async function main() {
   );
 
   console.log("Successfully linked menus to time slots.");
+
+  const mario = insertedUsers.find(
+    (user) => user.email === "mario.rossi@example.com",
+  )!;
+  const giulia = insertedUsers.find(
+    (user) => user.email === "giulia.verdi@example.com",
+  )!;
+  const twoHoursMs = 2 * 60 * 60 * 1000;
+  const expectedReturnTimestamp = Date.now() - twoHoursMs + 60 * 1000;
+  const expectedReturnAt = new Date(expectedReturnTimestamp).toISOString();
+  const departureAt = new Date(
+    expectedReturnTimestamp - twoHoursMs,
+  ).toISOString();
+  const insertedHikes = await db
+    .insert(schema.hikesTable)
+    .values([
+      {
+        userId: mario.id,
+        departureAt,
+        expectedReturnAt,
+        destination: "Rifugio del Monviso",
+        routeDescription: "Sentiero del Pian del Re",
+        intermediatePoints: ["Pian del Re", "Lago Fiorenza"],
+        emergencyContactPhone: "+393331112233",
+      },
+      {
+        userId: giulia.id,
+        departureAt,
+        expectedReturnAt,
+        destination: "Rifugio Quintino Sella",
+        routeDescription: "Sentiero del Lago Verde",
+        intermediatePoints: ["Pian del Re", "Lago Verde"],
+        emergencyContactPhone: "+393339998877",
+      },
+    ])
+    .returning({
+      id: schema.hikesTable.id,
+      expectedReturnAt: schema.hikesTable.expectedReturnAt,
+    });
+
+  await db.insert(schema.scheduledNotificationsTable).values(
+    insertedHikes.flatMap((hike) =>
+      buildOverdueNotificationJobs(hike.id, hike.expectedReturnAt),
+    ),
+  );
+  console.log(
+    `Successfully inserted ${insertedHikes.length} overdue hikes; the first alerts are due in about 1 minute.`,
+  );
 }
 
 main().catch((e) => {

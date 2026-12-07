@@ -40,7 +40,7 @@ describe("userRoutes authentication and authorization", () => {
       });
 
       expect(response.statusCode).toBe(StatusCodes.UNAUTHORIZED);
-      expect(response.json()).toEqual({ message: "Authentication required" });
+      expect(response.json()).toEqual({ error: "Authentication required" });
     } finally {
       await app.close();
     }
@@ -63,7 +63,7 @@ describe("userRoutes authentication and authorization", () => {
 
       expect(response.statusCode).toBe(StatusCodes.FORBIDDEN);
       expect(response.json()).toEqual({
-        message: "Forbidden: insufficient permissions",
+        error: "Insufficient permissions",
       });
     } finally {
       await app.close();
@@ -79,6 +79,8 @@ describe("userRoutes authentication and authorization", () => {
       phoneNumber: "123456789",
       passwordHash: "hash",
       type: "HIKER",
+      notes: null,
+      emergencyContact: null,
     });
 
     const app = await createTestApp({
@@ -104,7 +106,7 @@ describe("userRoutes authentication and authorization", () => {
     }
   });
 
-  it("allows access when user is a MANAGER", async () => {
+  it("allows access when user is a WARDEN", async () => {
     vi.mocked(UserRepository.getUserByEmail).mockResolvedValue({
       id: 2,
       email: "hiker@example.com",
@@ -113,15 +115,17 @@ describe("userRoutes authentication and authorization", () => {
       phoneNumber: "123456789",
       passwordHash: "hash",
       type: "HIKER",
+      notes: null,
+      emergencyContact: null,
     });
 
     const app = await createTestApp({
       id: 4,
-      email: "manager@example.com",
-      name: "Manager",
+      email: "warden@example.com",
+      name: "Warden",
       surname: "User",
       phoneNumber: "123456789",
-      type: "MANAGER",
+      type: "WARDEN",
     });
     try {
       const response = await app.inject({

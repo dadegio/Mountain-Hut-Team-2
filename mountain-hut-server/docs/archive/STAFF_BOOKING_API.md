@@ -2,7 +2,7 @@
 
 ## Scope
 
-An authenticated `EMPLOYEE` or `MANAGER` can book on behalf of an **existing**
+An authenticated `EMPLOYEE` or `WARDEN` can book on behalf of an **existing**
 `HIKER`. This deliberately does not implement the other MH-07 flows (new regular
 hiker or temporary hiker); those require coordinated auth/database changes.
 
@@ -36,7 +36,7 @@ session cookie, not a client-supplied role or user ID.
 
 - `400` invalid body (positive integer IDs, party size 1..1000; extra keys forbidden)
 - `401` missing session
-- `403` current user is not `EMPLOYEE`/`MANAGER`, or target user is not `HIKER`
+- `403` current user is not `EMPLOYEE`/`WARDEN`, or target user is not `HIKER`
 - `404` target hiker or slot not found
 - `409` slot ended (hut-local Europe/Rome time), already booked this slot, insufficient capacity
 - `500` unexpected internal failure, logged on server without leaking details
@@ -52,7 +52,7 @@ and duplicate, capacity, allocation and transaction rules remain unchanged.
 ## Remaining MH-07 work and merge blockers
 
 1. **Security blocker outside this patch:** the public auth registration currently
-   accepts `type: "EMPLOYEE"` or `type: "MANAGER"`. Until the auth owner enforces
+   accepts `type: "EMPLOYEE"` or `type: "WARDEN"`. Until the auth owner enforces
    public registration as `HIKER` only, an attacker could register as staff.
    Do not ship the staff endpoint without this security fix.
 2. Existing hikers need a staff-visible lookup by name/phone/email. Agree on

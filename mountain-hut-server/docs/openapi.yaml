@@ -8,7 +8,7 @@ info:
     **Sign in:** `POST /api/v1/auth/login` sets a session cookie. The browser
     sends it with the next requests, also from this page.
 
-    **Roles:** `HIKER`, `EMPLOYEE` and `MANAGER`. Each endpoint says which roles
+    **Roles:** `HIKER`, `EMPLOYEE` and `WARDEN`. Each endpoint says which roles
     can use it. Without a line about roles, it is open to everyone.
 
     **Times:** dates are `YYYY-MM-DD` and times are `HH:MM`, in the hut's local
@@ -208,7 +208,7 @@ paths:
       tags: [Users]
       summary: Search users
       description: |
-        Roles: `EMPLOYEE`, `MANAGER`. Searches users by name/surname, email, or phone number.
+        Roles: `EMPLOYEE`, `WARDEN`. Searches users by name/surname, email, or phone number.
       operationId: searchUsers
       security:
         - sessionCookie: []
@@ -270,7 +270,7 @@ paths:
     post:
       tags: [Tables]
       summary: Create a table
-      description: "Roles: `EMPLOYEE`, `MANAGER`."
+      description: "Roles: `EMPLOYEE`, `WARDEN`."
       operationId: createTable
       security:
         - sessionCookie: []
@@ -321,7 +321,7 @@ paths:
     post:
       tags: [Slots]
       summary: Create a slot
-      description: "Roles: `EMPLOYEE`, `MANAGER`."
+      description: "Roles: `EMPLOYEE`, `WARDEN`."
       operationId: createSlot
       security:
         - sessionCookie: []
@@ -366,7 +366,7 @@ paths:
       tags: [Slots]
       summary: Repeat a week's slots and table allocations
       description: |
-        Roles: `EMPLOYEE`, `MANAGER`. Copies slot times and existing table
+        Roles: `EMPLOYEE`, `WARDEN`. Copies slot times and existing table
         associations from a Monday-Sunday source week into one or more
         consecutive destination weeks. It does not copy table records,
         reservations or menus. Existing destination slots (overlapping or not)
@@ -549,8 +549,8 @@ paths:
       summary: Change my booking
       description: |
         Roles: `HIKER`. Moves a booking to another slot, changes the party size,
-        or both. It is allowed within 48 hours of creating the booking, and the
-        new slot must still start at least 2 hours later.
+        or both. Both the original and the requested slot must start at least
+        48 hours after the change request (inclusive deadline).
       operationId: changeBooking
       security:
         - sessionCookie: []
@@ -652,7 +652,7 @@ paths:
       tags: [Bookings]
       summary: Book a slot for a hiker
       description: |
-        Roles: `EMPLOYEE`, `MANAGER`. Books for an existing hiker. Unlike hikers,
+        Roles: `EMPLOYEE`, `WARDEN`. Books for an existing hiker. Unlike hikers,
         staff can book until the slot starts. No confirmation email is sent.
       operationId: createStaffBooking
       security:
@@ -725,7 +725,7 @@ paths:
     get:
       tags: [Hikes]
       summary: List hikes for hut staff
-      description: 'Roles: `EMPLOYEE`, `MANAGER`. Ordered by expected return; includes hiker contact details.'
+      description: 'Roles: `EMPLOYEE`, `WARDEN`. Ordered by expected return; includes hiker contact details.'
       operationId: listRegisteredHikes
       security:
         - sessionCookie: []
@@ -764,6 +764,73 @@ paths:
           $ref: "#/components/responses/AuthenticationRequired"
         "403":
           $ref: "#/components/responses/Forbidden"
+
+  /api/v1/hikes/{id}/party-members:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      tags: [Hikes]
+      summary: Read hike party members
+      description: 'HIKER: own hike only. EMPLOYEE and MANAGER: any hike.'
+      operationId: listHikeParty
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Party including the leader in partySize
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HikeParty"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/AuthenticationRequired"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: Hike missing or not owned by the hiker
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    put:
+      tags: [Hikes]
+      summary: Replace party members for my hike
+      description: 'HIKER only. Replaces the complete list; partySize includes the leader.'
+      operationId: replaceHikeParty
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HikePartyRequest"
+      responses:
+        "200":
+          description: Updated party
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HikeParty"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/AuthenticationRequired"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: Hike missing or not owned by the hiker
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/v1/allergens:
     get:
@@ -883,7 +950,7 @@ paths:
                   $ref: "#/components/schemas/MealSlot"
         "400":
           $ref: "#/components/responses/InvalidRequest"
-   
+
 components:
   securitySchemes:
     sessionCookie:
@@ -1000,7 +1067,7 @@ components:
           nullable: true
         type:
           type: string
-          enum: [HIKER, EMPLOYEE, MANAGER]
+          enum: [HIKER, EMPLOYEE, WARDEN]
 
     RegisterRequest:
       type: object
@@ -1175,10 +1242,73 @@ components:
           type: string
           minLength: 3
           maxLength: 40
+        party:
+          $ref: "#/components/schemas/HikePartyRequest"
+
+    HikePartyMemberRequest:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        surname:
+          type: string
+          minLength: 1
+          maxLength: 200
+        phoneNumber:
+          type: string
+          minLength: 3
+          maxLength: 40
+
+    HikePartyRequest:
+      type: object
+      additionalProperties: false
+      required: [partySize, members]
+      properties:
+        partySize:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          description: Total people including the hike owner
+        members:
+          type: array
+          maxItems: 999
+          description: Details of zero or more additional members, up to partySize minus one
+          items:
+            $ref: "#/components/schemas/HikePartyMemberRequest"
+
+    HikeParty:
+      type: object
+      required: [partySize, members]
+      properties:
+        partySize:
+          type: integer
+          minimum: 1
+        members:
+          type: array
+          items:
+            type: object
+            required: [id, hikeId, name, surname, phoneNumber]
+            properties:
+              id:
+                type: integer
+              hikeId:
+                type: integer
+              name:
+                type: string
+              surname:
+                type: string
+                nullable: true
+              phoneNumber:
+                type: string
+                nullable: true
 
     Hike:
       type: object
-      required: [id, userId, departureAt, expectedReturnAt, destination, routeDescription, intermediatePoints, emergencyContactPhone, createdAt]
+      required: [id, userId, departureAt, expectedReturnAt, destination, routeDescription, intermediatePoints, emergencyContactPhone, createdAt, partySize]
       properties:
         id:
           type: integer
@@ -1201,6 +1331,11 @@ components:
         emergencyContactPhone:
           type: string
           nullable: true
+        partySize:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          description: Total people including the hike owner, independent of listed members
         createdAt:
           type: string
           description: SQLite creation timestamp (UTC)

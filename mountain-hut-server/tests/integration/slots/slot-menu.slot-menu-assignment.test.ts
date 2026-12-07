@@ -15,9 +15,9 @@ import {
   tablesTable,
   timeSlotMenuTable,
   timeSlotTable,
-} from "../../../src/db/schema.ts";
+} from "#src/db/schema";
 import { resetTestDatabase } from "../../test-database.ts";
-import { todayString } from "../../../src/slots/slot-rules.ts";
+import { todayString } from "#src/slots/slot-rules";
 
 /**
  * Integration tests for the slot ↔ menu assignment feature.
@@ -28,7 +28,7 @@ import { todayString } from "../../../src/slots/slot-rules.ts";
  * Only the database connection is replaced with a temporary SQLite database;
  * routes, validation, and queries are the real ones.
  */
-vi.mock("../../../src/db/database.ts", async () => {
+vi.mock("#src/db/database", async () => {
   const { createIsolatedTestDatabase } = await import("../../test-database.ts");
   const { db, client, cleanup } = createIsolatedTestDatabase();
   return {
@@ -39,13 +39,13 @@ vi.mock("../../../src/db/database.ts", async () => {
 });
 
 // Imported after vi.mock so that the routes use the temporary SQLite database
-const { db: testDb } = await import("../../../src/db/database.ts");
+const { db: testDb } = await import("#src/db/database");
 const { __integrationTestClient: client, __integrationTestCleanup: cleanup } =
-  (await import("../../../src/db/database.ts")) as unknown as {
+  (await import("#src/db/database")) as unknown as {
     __integrationTestClient: Client;
     __integrationTestCleanup: () => void;
   };
-const { buildApp } = await import("../../../src/server.ts");
+const { buildApp } = await import("#src/server");
 
 const app = buildApp({ logger: false });
 
@@ -274,20 +274,17 @@ describe("POST /api/v1/slots — menu assignment", () => {
     expect(rows2).toHaveLength(1);
   });
 
-  it("assigns a CANCELED menu to a slot (verifyIds does not filter by type)", async () => {
+  it("rejects a CANCELED menu when creating a slot (404)", async () => {
     // Cancel M1 directly in the DB
     await testDb
       .update(menusTable)
       .set({ type: "CANCELED" })
       .where(eq(menusTable.id, M1.id));
 
-    // The route should still accept it because verifyIds only checks existence
     const res = await createSlot({ menuIds: [M1.id] });
 
-    expect(res.statusCode).toBe(201);
-    const rows = await slotMenuRows(res.json().id);
-    expect(rows).toHaveLength(1);
-    expect(rows[0].menuId).toBe(M1.id);
+    expect(res.statusCode).toBe(404);
+    expect(res.json()).toEqual({ error: `Invalid menus: ${M1.id}` });
   });
 });
 
@@ -322,7 +319,7 @@ describe("GET /api/v1/slots — menus not (yet) exposed in response", () => {
 
     const res = await app.inject({
       method: "GET",
-      url: `/api/v1/slots?date=${DAY}`,
+      url: `/api/v1/slots?from=${DAY}&to=${DAY}`,
     });
 
     expect(res.statusCode).toBe(200);

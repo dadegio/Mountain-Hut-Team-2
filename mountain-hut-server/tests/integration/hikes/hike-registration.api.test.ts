@@ -24,7 +24,7 @@ let passwordHash: string;
 let hikerCookie = "";
 let otherCookie = "";
 let staffCookie = "";
-let managerCookie = "";
+let wardenCookie = "";
 
 function payload() {
   const departure = new Date(Date.now() + 10 * 86_400_000);
@@ -68,12 +68,12 @@ beforeEach(async () => {
     { email: "hiker@example.com", passwordHash, name: "First", surname: "Hiker", type: "HIKER", phoneNumber: "+39000001" },
     { email: "other@example.com", passwordHash, name: "Other", surname: "Hiker", type: "HIKER", phoneNumber: "+39000002" },
     { email: "staff@example.com", passwordHash, name: "Hut", surname: "Employee", type: "EMPLOYEE" },
-    { email: "manager@example.com", passwordHash, name: "Hut", surname: "Manager", type: "MANAGER" },
+    { email: "warden@example.com", passwordHash, name: "Hut", surname: "Warden", type: "WARDEN" },
   ]);
   hikerCookie = await login("hiker@example.com");
   otherCookie = await login("other@example.com");
   staffCookie = await login("staff@example.com");
-  managerCookie = await login("manager@example.com");
+  wardenCookie = await login("warden@example.com");
 });
 
 afterAll(async () => {
@@ -111,9 +111,9 @@ describe("MH-139 hike API", () => {
     expect(others.json()[0].userId).toBe(2);
   });
 
-  it("allows staff and managers to read hikes with contact information", async () => {
+  it("allows staff and wardens to read hikes with contact information", async () => {
     await request("POST", "/api/v1/hikes", hikerCookie, payload());
-    for (const cookie of [staffCookie, managerCookie]) {
+    for (const cookie of [staffCookie, wardenCookie]) {
       const res = await request("GET", "/api/v1/hikes", cookie);
       expect(res.statusCode).toBe(200);
       expect(res.json()).toHaveLength(1);
@@ -138,7 +138,7 @@ describe("MH-139 hike API", () => {
   it("rejects guests and staff registering hikes", async () => {
     expect((await request("POST", "/api/v1/hikes", "", payload())).statusCode).toBe(401);
     expect((await request("POST", "/api/v1/hikes", staffCookie, payload())).statusCode).toBe(403);
-    expect((await request("POST", "/api/v1/hikes", managerCookie, payload())).statusCode).toBe(403);
+    expect((await request("POST", "/api/v1/hikes", wardenCookie, payload())).statusCode).toBe(403);
     expect((await testDb.select({ n: count() }).from(hikesTable))[0].n).toBe(0);
   });
 

@@ -125,7 +125,7 @@ mountain-hut-client/src/
 | `/register`       | `RegisterPage`      | Public (guest only)                                      |
 | `/booking`        | `BookingPage`       | Public (guests can check availability; `HIKER` can book) |
 | `/my-bookings`    | `MyBookingsPage`    | `HIKER` only                                             |
-| `/employee/slots` | `EmployeeSlotsPage` | `EMPLOYEE` / `MANAGER` only                              |
+| `/employee/slots` | `EmployeeSlotsPage` | `EMPLOYEE` / `WARDEN` only                              |
 | `*`               | `NotFoundPage`      | Any                                                      |
 
 Role enforcement is handled by `RequireRole` in `App.tsx`. Unauthenticated users attempting restricted routes are redirected to `/login`; logged-in users of the wrong role see the 404 page.

@@ -1,13 +1,19 @@
 import { z } from "zod";
+import { emailField, nameField, phoneField, phoneFormat } from "../shared/fields.ts";
 
 //
 // QUERY
 //
+// Searches use the same normalization as stored values, so they always match
 export const getUserQuerySchema = z.object({
-  email: z.string().optional(),
-  name: z.string().optional(),
-  surname: z.string().optional(),
-  phoneNumber: z.string().optional(),
+  email: z.string().trim().toLowerCase().optional(),
+  name: z.string().trim().optional(),
+  surname: z.string().trim().optional(),
+  phoneNumber: z
+    .string()
+    .trim()
+    .transform((value) => value.replace(/[\s()-]/g, ""))
+    .optional(),
 });
 
 export type GetUserQuery = z.infer<typeof getUserQuerySchema>;
@@ -16,15 +22,17 @@ export type GetUserQuery = z.infer<typeof getUserQuerySchema>;
 // CREATION
 //
 const contactFields = z.object({
-  email: z.email("Invalid email format").trim(),
-  name: z.string().min(1, "Name is required").trim(),
-  surname: z.string().min(1, "Surname is required").trim(),
-  phoneNumber: z.string().min(1, "Phone number is required").trim(),
+  email: emailField,
+  name: nameField("Name"),
+  surname: nameField("Surname"),
+  phoneNumber: phoneField,
+  notes: z.string().optional(),
+  emergencyContact: phoneFormat.optional(),
 });
 
 export const standardUserCreationSchema = contactFields.extend({
   password: z.string().min(8, "Password must be at least 8 characters long"),
-  type: z.enum(["HIKER", "EMPLOYEE", "MANAGER"]),
+  type: z.enum(["HIKER", "EMPLOYEE", "WARDEN"]),
 });
 
 export const temporaryUserCreationSchema = contactFields.extend({
@@ -32,9 +40,11 @@ export const temporaryUserCreationSchema = contactFields.extend({
 });
 
 export const throwawayUserCreationSchema = z.object({
-  name: z.string().min(1, "Name is required"),
-  phoneNumber: z.string().min(1).nullable().optional(),
+  name: nameField("Name"),
+  phoneNumber: phoneField.nullable().optional(),
   type: z.literal("THROWAWAY"),
+  notes: z.string().optional(),
+  emergencyContact: phoneFormat.optional(),
 });
 
 export const userCreationSchema = z.discriminatedUnion("type", [
@@ -52,13 +62,15 @@ const baseUser = {
   id: z.number(),
   name: z.string(),
   phoneNumber: z.string().nullable(),
+  notes: z.string().nullable().optional(),
+  emergencyContact: z.string().nullable().optional(),
 };
 
 const standardUserSchema = z.object({
   ...baseUser,
   email: z.string(),
   surname: z.string(),
-  type: z.enum(["HIKER", "EMPLOYEE", "MANAGER", "TEMPORARY"]),
+  type: z.enum(["HIKER", "EMPLOYEE", "WARDEN", "TEMPORARY"]),
   temporaryPassword: z.string().optional(),
 });
 

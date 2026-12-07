@@ -1,6 +1,7 @@
-import { db } from "../db/database.ts";
 import { eq, and, SQL, type InferSelectModel, sql } from "drizzle-orm";
-import { usersTable, type UserType } from "../db/schema.ts";
+
+import { db } from "#src/db/database";
+import { usersTable, type UserType } from "#src/db/schema";
 
 export interface UserData {
   email: string | null;
@@ -9,6 +10,8 @@ export interface UserData {
   surname: string | null;
   phoneNumber: string | null;
   type: UserType;
+  notes?: string | null;
+  emergencyContact?: string | null;
 }
 
 export type User = InferSelectModel<typeof usersTable>;
@@ -64,6 +67,15 @@ export class UserRepository {
       .where(eq(usersTable.phoneNumber, phoneNumber))
       .limit(1);
     return user ?? null;
+  }
+
+  static async getWardenEmailAddresses(): Promise<string[]> {
+    const wardens = await db
+      .select({ email: usersTable.email })
+      .from(usersTable)
+      .where(eq(usersTable.type, "WARDEN"));
+
+    return wardens.flatMap(({ email }) => (email ? [email] : []));
   }
 
   static async saveUser(data: UserData): Promise<User> {

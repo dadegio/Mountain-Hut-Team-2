@@ -25,6 +25,7 @@ function savedHike() {
     routeDescription: LAKE.description,
     intermediatePoints: LAKE.points,
     emergencyContactPhone: null,
+    partySize: 1,
     createdAt: "2030-06-01 10:00:00",
   };
 }
@@ -207,6 +208,7 @@ describe("RegisterHikePage (MH-140)", () => {
         routeDescription: LAKE.description,
         intermediatePoints: LAKE.points,
         emergencyContactPhone: "+39 333 123 4567",
+        party: { partySize: 1, members: [] },
       });
       expect(await screen.findByRole("status")).toHaveTextContent(
         `Hike to ${LAKE.destination} registered.`,
@@ -292,6 +294,10 @@ describe("RegisterHikePage (MH-140)", () => {
       [new ApiError(400, "Departure must be in the future"), "Departure must be in the future"],
       [new ApiError(403, "Insufficient permissions"), "Only hikers can register a hike."],
       [new ApiError(401, "Authentication required"), "Please log in to register a hike."],
+      [
+        new ApiError(409, "You already have a hike registered at this time"),
+        "You already have a hike registered that overlaps this date and time. Choose a different time.",
+      ],
       [new Error("network down"), "Something went wrong. Please try again."],
     ])("shows the error and keeps what was entered (%s)", async (error, message) => {
       vi.mocked(registerHike).mockRejectedValue(error);

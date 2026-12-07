@@ -26,12 +26,15 @@ vi.mock("../../../src/db/database.ts", async () => {
 
 vi.spyOn(emailSender, "send").mockResolvedValue(undefined);
 
-const { db: testDb, __userTestClient: client, __userTestCleanup: cleanup } =
-  (await import("../../../src/db/database.ts")) as unknown as {
-    db: typeof import("../../../src/db/database.ts")["db"];
-    __userTestClient: Client;
-    __userTestCleanup: () => void;
-  };
+const {
+  db: testDb,
+  __userTestClient: client,
+  __userTestCleanup: cleanup,
+} = (await import("../../../src/db/database.ts")) as unknown as {
+  db: (typeof import("../../../src/db/database.ts"))["db"];
+  __userTestClient: Client;
+  __userTestCleanup: () => void;
+};
 
 const { buildApp } = await import("../../../src/server.ts");
 const app = buildApp({ logger: false });
@@ -114,7 +117,7 @@ describe("POST /api/v1/users integration tests (create users)", () => {
       });
 
       expect(res.statusCode).toBe(StatusCodes.UNAUTHORIZED);
-      expect(res.json()).toEqual({ message: "Authentication required" });
+      expect(res.json()).toEqual({ error: "Authentication required" });
     });
 
     it("returns 403 Forbidden when requested by a HIKER", async () => {
@@ -133,7 +136,7 @@ describe("POST /api/v1/users integration tests (create users)", () => {
 
       expect(res.statusCode).toBe(StatusCodes.FORBIDDEN);
       expect(res.json()).toEqual({
-        message: "Forbidden: insufficient permissions",
+        error: "Insufficient permissions",
       });
     });
   });
@@ -212,7 +215,7 @@ describe("POST /api/v1/users integration tests (create users)", () => {
 
       expect(res.statusCode).toBe(StatusCodes.CONFLICT);
       expect(res.json()).toEqual({
-        message: "An account with this email already exists",
+        error: "An account with this email already exists",
       });
     });
   });
@@ -280,6 +283,35 @@ describe("POST /api/v1/users integration tests (create users)", () => {
       expect(savedUser.phoneNumber).toBe("+39333888777");
       expect(savedUser.passwordHash).toBeNull();
       expect(savedUser.type).toBe("THROWAWAY");
+    });
+
+    it("persists optional notes and emergencyContact when creating a user", async () => {
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/v1/users",
+        headers: { cookie: employeeCookie },
+        payload: {
+          email: "notes.temp@example.com",
+          name: "Elena",
+          surname: "Neri",
+          phoneNumber: "+39333555666",
+          type: "TEMPORARY",
+          notes: "Arriving late",
+          emergencyContact: "+39 333 777 8888",
+        },
+      });
+
+      expect(res.statusCode).toBe(StatusCodes.CREATED);
+      const body = res.json();
+      expect(body.notes).toBe("Arriving late");
+      expect(body.emergencyContact).toBe("+39 333 777 8888");
+
+      const [savedUser] = await testDb
+        .select()
+        .from(usersTable)
+        .where(eq(usersTable.id, body.id));
+      expect(savedUser.notes).toBe("Arriving late");
+      expect(savedUser.emergencyContact).toBe("+39 333 777 8888");
     });
   });
 });
