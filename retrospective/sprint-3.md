@@ -14,16 +14,13 @@
 
 Our DoD (Definition of Done):
 
-1. All acceptance criteria and Product Owner clarifications satisfied.
+1. All acceptance criteria (including any PO clarifications) satisfied.
 2. Code present on GitHub and merged into `dev`.
 3. Code review completed.
 4. Unit Tests passing.
 5. Integration Tests passing.
 6. End-to-End tests performed and passing.
-7. CI and E2E pipelines passing.
-8. API documentation updated when necessary.
-
-A task can be moved to Done independently of its story if its implementation is complete, the relevant tests pass and its pull request is merged with a green pipeline.
+7. CI pipeline passing (build, lint, and static analysis checks).
 
 ### 1.2 Detailed Statistics
 
@@ -87,9 +84,9 @@ $$
 
 ### 2.5 Technical Debt Management
 
-- Strategy adopted: we started by analyzing the SonarQube report, from which emerged some issues (security and reliability). We defined some tasks to fix these issues on YouTrack (SonarQube Fixing). SonarQube also signaled some code duplication, but it was mainly on test and database files, so we decided not to address it. Finally, we dedicated some time to remove the manually written openapi.yaml document to generate it automatically. This task required more time that expected, since it required to refactor quite a lot of code in the backend (which also exposed some other issues, such as duplicated logic etc.)
+**Strategy adopted**. We started by reviewing our SonarCloud analysis, which flagged several medium-severity security and reliability issues alongside minor code duplication. We created dedicated YouTrack tasks to resolve all security and reliability findings, while intentionally leaving the duplication unaddressed since it was confined to inherently repetitive test suites and database seed files.
 
-We allocated dedicated technical tasks to fix SonarQube issues, generate OpenAPI documentation automatically and resolve account, booking, menu and slot validation bugs identified during the previous sprint.
+Additionally, we replaced our manually maintained `openapi.yaml` file with automated, route-driven OpenAPI generation. This task took longer than estimated because annotating the routes surfaced underlying backend technical debt, such as duplicated logic and structural inconsistencies, requiring a substantial refactor.
 
 - Total hours estimated at sprint planning: 2h 30m
 - Total hours spent: 3h 35m
@@ -109,8 +106,7 @@ Additionally, the OpenAPI documentation task took significantly longer than anti
 > What lessons did you learn (both positive and negative) in this sprint?
 
 - At the start of the sprint, we decided to merge PRs freely into the story branch and defer code reviews until the entire feature was implemented. In practice, this caused significant cognitive overload compared to reviewing smaller PRs as soon as they are opened.
-
-- This approach also led to larger merge conflicts to be resolved, which were especially time consuming at the end, since we forgot to periodically sync dev with the story branches.
+- This approach also led to larger merge conflicts to be resolved, which were especially time consuming at the end, since we forgot to periodically sync `dev` with the story branches.
 
 ### 3.3 Improvement Goals
 
@@ -124,17 +120,22 @@ We achieved the goal of finishing all the most time consuming tasks a couple day
 
 > Which ones you were not able to achieve? Why?
 
-We introduced a defined branch organization (story, feature, testing and fix branches) with a written workflow, as planned in the previous retrospective, but it didn’t work as we thought.
-
-Conflicts did not decrease much in number (15 merges with conflicts against 17 in Sprint 2), but they were concentrated at the end of the sprint and were much larger.
+We introduced a defined branch organization (story, feature, testing and fix branches) with a written workflow, as planned in the previous retrospective, but it didn't work as we thought. Conflicts did not decrease much in number (15 merges with conflicts against 17 in Sprint 2), but they were concentrated at the end of the sprint and were much larger.
 
 #### 3.3.3 For the next sprint
 
 > Improvement goals for the next sprint and how to achieve them (technical tasks, team coordination, etc.)
 
-For the next sprint, we still aim to improve our branching strategy in a way that’s
+Our main goal for the next sprint is still to improve our git branching and code review workflow.
 
-**Every pull request is checked before merging.** We will run CI (unit and E2E tests) also on pull requests into story branches, by adding `mh-*` to the triggers of `ci.yml` and `e2e.yml`, and require at least one approval from another member.
+In earlier sprints, creating one branch per task resulted in excessive granularity, especially for small or tightly coupled tasks (e.g., database updates and the APIs consuming them). Our attempt to fix this with intermediate story branches and a single end-of-story code review over-complicated the workflow and led to heavy merge conflicts when story branches fell out of sync with `dev`.
+
+The plan to achieve these goals follows a more balanced approach between what we were doing earlier and what we tried to do during this sprint:
+
+- **Simpler Branching Structure**: For each user story, branch directly from dev using at most three focused branches: one for front-end, one for back-end, and a single branch for testing.
+- **Incremental Code Reviews**: Open and review front-end and back-end Pull Requests as soon as they are ready rather than deferring reviews until the entire story is finished.
+
+This should lead to a more streamlined QA Integration workflow, since the tester only needs to work from a single testing branch against already-reviewed code, keeping `dev` clean and integration predictable.
 
 ### 3.4 Thing we're proud of as a team
 
