@@ -107,6 +107,7 @@ Additionally, the OpenAPI documentation task took significantly longer than anti
 
 - At the start of the sprint, we decided to merge PRs freely into the story branch and defer code reviews until the entire feature was implemented. In practice, this caused significant cognitive overload compared to reviewing smaller PRs as soon as they are opened.
 - This approach also led to larger merge conflicts to be resolved, which were especially time consuming at the end, since we forgot to periodically sync `dev` with the story branches.
+- On the positive side, agreeing upfront on API contracts (specifically the structure of the returned JSON objects) allowed front-end and back-end developers to work in parallel on dependent tasks without blocking each other.
 
 ### 3.3 Improvement Goals
 
