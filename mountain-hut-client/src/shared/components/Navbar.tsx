@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { NavLink, useNavigate } from "react-router";
+import { matchPath, NavLink, useLocation, useNavigate } from "react-router";
 import { useAuth } from "../../auth/hooks/useAuth.ts";
 import Icon from "./Icon.tsx";
 import Logo from "./Logo.tsx";
@@ -14,20 +14,24 @@ const MAIL_SERVICE_URL =
   import.meta.env.VITE_MAIL_SERVICE_URL ||
   "https://accounts.google.com/AccountChooser?Email=mountain.hut.team2%40gmail.com&continue=https%3A%2F%2Fmail.google.com%2Fmail%2F";
 
-const navItems: { path: string; label: string; end?: boolean; show: (role: Role) => boolean }[] = [
-  { path: "/", label: "Home", end: true, show: () => true },
-  { path: "/meals", label: "Meals", show: (role) => role === null || role === "HIKER" },
-  { path: "/booking", label: "Book a table", show: (role) => role === null || role === "HIKER" },
-  { path: "/my-bookings", label: "My bookings", show: (role) => role === "HIKER" },
-  { path: "/hikes", label: "Register a hike", show: (role) => role === "HIKER" },
-  { path: "/my-hikes", label: "My hikes", show: (role) => role === "HIKER" },
-  { path: "/employee", label: "Dashboard", end: true, show: (role) => role !== null && STAFF.includes(role) },
-  { path: "/employee/slots", label: "Manage slots", show: (role) => role !== null && STAFF.includes(role) },
-  { path: "/employee/menus", label: "Manage menus", show: (role) => role !== null && STAFF.includes(role) },
-  { path: "/employee/reservations", label: "New reservation", show: (role) => role !== null && STAFF.includes(role) },
-  { path: "/employee/hikes", label: "Active hikes", show: (role) => role !== null && STAFF.includes(role) },
-  { path: "/login", label: "Login", show: (role) => role === null },
-  { path: "/register", label: "Register", show: (role) => role === null },
+// MH-238: where a desktop link lives: in the top bar, in the staff "Manage" dropdown
+// or in the user menu (the mobile menu lists them all)
+type NavPlace = "bar" | "manage" | "account";
+
+const navItems: { path: string; label: string; end?: boolean; place: NavPlace; show: (role: Role) => boolean }[] = [
+  { path: "/", label: "Home", end: true, place: "bar", show: () => true },
+  { path: "/meals", label: "Meals", place: "bar", show: (role) => role === null || role === "HIKER" },
+  { path: "/booking", label: "Book a table", place: "bar", show: (role) => role === null || role === "HIKER" },
+  { path: "/my-bookings", label: "My bookings", place: "account", show: (role) => role === "HIKER" },
+  { path: "/hikes", label: "Register a hike", place: "bar", show: (role) => role === "HIKER" },
+  { path: "/my-hikes", label: "My hikes", place: "account", show: (role) => role === "HIKER" },
+  { path: "/employee", label: "Dashboard", end: true, place: "bar", show: (role) => role !== null && STAFF.includes(role) },
+  { path: "/employee/slots", label: "Manage slots", place: "manage", show: (role) => role !== null && STAFF.includes(role) },
+  { path: "/employee/menus", label: "Manage menus", place: "manage", show: (role) => role !== null && STAFF.includes(role) },
+  { path: "/employee/reservations", label: "New reservation", place: "bar", show: (role) => role !== null && STAFF.includes(role) },
+  { path: "/employee/hikes", label: "Active hikes", place: "bar", show: (role) => role !== null && STAFF.includes(role) },
+  { path: "/login", label: "Login", place: "bar", show: (role) => role === null },
+  { path: "/register", label: "Register", place: "bar", show: (role) => role === null },
 ];
 
 // The green bar under the link grows in on hover and stays on the current page
@@ -36,6 +40,14 @@ const linkClass = ({ isActive }: { isActive: boolean }) =>
     isActive
       ? "font-semibold text-green-700 after:scale-x-100"
       : "text-stone-700 hover:text-green-700 after:scale-x-0 hover:after:scale-x-100"
+  }`;
+
+// a dropdown button gets the same green underline when the current page is one of its links
+const dropdownButtonActive = "after:absolute after:inset-x-0 after:-bottom-1.5 after:h-0.5 after:rounded-full after:bg-green-600";
+
+const menuLinkClass = ({ isActive }: { isActive: boolean }) =>
+  `flex items-center gap-2 px-4 py-2 text-sm transition-colors ${
+    isActive ? "font-semibold text-green-700 bg-green-50/80" : "text-stone-700 hover:text-green-700 hover:bg-stone-50"
   }`;
 
 const mobileLinkClass = ({ isActive }: { isActive: boolean }) =>
@@ -54,6 +66,15 @@ export default function Navbar() {
   const role: Role = user?.type ?? null;
   const isStaff = role !== null && STAFF.includes(role);
   const visibleItems = navItems.filter((item) => item.show(role));
+  const barItems = visibleItems.filter((item) => item.place === "bar");
+  const manageItems = visibleItems.filter((item) => item.place === "manage");
+  const accountItems = visibleItems.filter((item) => item.place === "account");
+  // a dropdown counts as active when the current page is one of its links
+  const { pathname } = useLocation();
+  const isCurrentIn = (items: typeof navItems) =>
+    items.some((item) => matchPath({ path: item.path, end: item.end ?? false }, pathname));
+  const isManagePage = isCurrentIn(manageItems);
+  const isAccountPage = isCurrentIn(accountItems);
   const overdue = useOverdueAlerts();
   // MH-205: how many hikers are overdue (always 0 if not staff); a click shows their pop-ups again
   const overdueBadge = (extraClass: string) =>
@@ -93,31 +114,53 @@ export default function Navbar() {
 
         {/* Desktop navigation */}
         <div className="hidden lg:flex items-center gap-6">
-          {visibleItems.map((item) => (
+          {barItems.map((item) => (
             <NavLink key={item.path} to={item.path} end={item.end} className={linkClass}>
               {item.label}
             </NavLink>
           ))}
 
+          {/* Staff: the setup pages sit in a "Manage" dropdown that looks like the other links */}
+          {manageItems.length > 0 && (
+            <NavDropdown
+              label="Manage"
+              buttonClassName={`${linkClass({ isActive: isManagePage })} inline-flex items-center gap-1 cursor-pointer`}
+              menuClassName="absolute left-0 top-full mt-2 w-52 bg-white rounded-xl shadow-lg border border-stone-200 py-1.5 z-50 animate-pop-in origin-top-left"
+              button={(isManageOpen) => (
+                <>
+                  <span>Manage</span>
+                  <svg
+                    className={`w-4 h-4 transition-transform ${isManageOpen ? "rotate-180" : ""}`}
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    strokeWidth="2"
+                    stroke="currentColor"
+                    aria-hidden="true"
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+                  </svg>
+                </>
+              )}
+            >
+              {manageItems.map((item) => (
+                <NavLink key={item.path} to={item.path} end={item.end} role="menuitem" className={menuLinkClass}>
+                  {item.label}
+                </NavLink>
+              ))}
+            </NavDropdown>
+          )}
+
           {user && (
             <>
               {overdueBadge("")}
-              {isStaff && (
-                <a
-                  href={MAIL_SERVICE_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title="Open Hut Email Service"
-                  className="inline-flex items-center gap-1.5 whitespace-nowrap text-stone-700 hover:text-green-700 transition-colors"
-                >
-                  <Icon name="mail" className="w-5 h-5" />
-                  <span>Hut Mail</span>
-                </a>
-              )}
-              {/* User dropdown menu */}
+              {/* User dropdown menu: profile, personal pages (hikers) or Hut Mail (staff), Logout */}
               <NavDropdown
                 label="User menu"
-                buttonClassName="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-stone-200 bg-white/70 hover:bg-white text-stone-700 hover:text-green-800 transition-all cursor-pointer shadow-xs"
+                buttonClassName={`relative inline-flex items-center gap-2 px-3 py-1.5 rounded-full border bg-white/70 hover:bg-white transition-all cursor-pointer shadow-xs ${
+                  isAccountPage
+                    ? `border-green-200 text-green-700 ${dropdownButtonActive}`
+                    : "border-stone-200 text-stone-700 hover:text-green-800"
+                }`}
                 menuClassName="absolute right-0 top-full mt-2 w-60 bg-white rounded-xl shadow-lg border border-stone-200 py-1.5 z-50 animate-pop-in origin-top-right"
                 button={(isUserMenuOpen) => (
                   <>
@@ -147,6 +190,29 @@ export default function Navbar() {
                     {user.type.toLowerCase()}
                   </span>
                 </div>
+
+                {(accountItems.length > 0 || isStaff) && (
+                  <div className="py-1 border-b border-stone-100">
+                    {accountItems.map((item) => (
+                      <NavLink key={item.path} to={item.path} end={item.end} role="menuitem" className={menuLinkClass}>
+                        {item.label}
+                      </NavLink>
+                    ))}
+                    {isStaff && (
+                      <a
+                        href={MAIL_SERVICE_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        role="menuitem"
+                        title="Open Hut Email Service"
+                        className={menuLinkClass({ isActive: false })}
+                      >
+                        <Icon name="mail" className="w-4 h-4" />
+                        <span>Hut Mail</span>
+                      </a>
+                    )}
+                  </div>
+                )}
 
                 <div className="py-1">
                   <button

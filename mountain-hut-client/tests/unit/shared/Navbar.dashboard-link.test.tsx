@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import Navbar from '../../../src/shared/components/Navbar.tsx'
@@ -44,6 +44,8 @@ describe('Navbar dashboard link', () => {
     screen.getAllByRole('link', { name: 'Dashboard' }).forEach((link) => {
       expect(link).not.toHaveAttribute('aria-current')
     })
-    expect(screen.getAllByRole('link', { name: 'Manage slots' })[0]).toHaveAttribute('aria-current', 'page')
+    // MH-238: Manage slots sits in the "Manage" dropdown
+    fireEvent.click(screen.getByRole('button', { name: 'Manage' }))
+    expect(screen.getByRole('menuitem', { name: 'Manage slots' })).toHaveAttribute('aria-current', 'page')
   })
 })
