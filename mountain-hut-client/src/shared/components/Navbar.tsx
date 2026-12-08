@@ -14,8 +14,7 @@ const MAIL_SERVICE_URL =
   import.meta.env.VITE_MAIL_SERVICE_URL ||
   "https://accounts.google.com/AccountChooser?Email=mountain.hut.team2%40gmail.com&continue=https%3A%2F%2Fmail.google.com%2Fmail%2F";
 
-// MH-238: where a desktop link lives: in the top bar, in the staff "Manage" dropdown
-// or in the user menu (the mobile menu lists them all)
+
 type NavPlace = "bar" | "manage" | "account";
 
 const navItems: { path: string; label: string; end?: boolean; place: NavPlace; show: (role: Role) => boolean }[] = [
@@ -49,6 +48,8 @@ const menuLinkClass = ({ isActive }: { isActive: boolean }) =>
   `flex items-center gap-2 px-4 py-2 text-sm transition-colors ${
     isActive ? "font-semibold text-green-700 bg-green-50/80" : "text-stone-700 hover:text-green-700 hover:bg-stone-50"
   }`;
+
+const mobileHeadingClass = "px-3 pt-1 text-sm font-semibold uppercase tracking-wide text-stone-500";
 
 const mobileLinkClass = ({ isActive }: { isActive: boolean }) =>
   `block px-3 py-2 rounded-md text-base transition-colors ${
@@ -92,6 +93,12 @@ export default function Navbar() {
         {overdue.count}
       </button>
     ) : null;
+
+  const mobileLink = (item: (typeof navItems)[number]) => (
+    <NavLink key={item.path} to={item.path} end={item.end} onClick={() => setIsOpen(false)} className={mobileLinkClass}>
+      {item.label}
+    </NavLink>
+  );
 
   // the Logout buttons only ask for confirmation; the dialog does the logout
   function askLogout() {
@@ -268,24 +275,26 @@ export default function Navbar() {
         </button>
       </div>
 
-      {/* Mobile navigation panel */}
       {isOpen && (
         <div className="lg:hidden border-t border-white/40 bg-white/80 backdrop-blur-md px-4 pt-2 pb-3 space-y-1 shadow-lg animate-fade-up">
-          {visibleItems.map((item) => (
-            <NavLink
-              key={item.path}
-              to={item.path}
-              end={item.end}
-              onClick={() => setIsOpen(false)}
-              className={mobileLinkClass}
-            >
-              {item.label}
-            </NavLink>
-          ))}
+          {barItems.map(mobileLink)}
+
+          {manageItems.length > 0 && (
+            <div role="group" aria-labelledby="mobile-nav-manage" className="border-t border-white/50 mt-2 pt-2 space-y-1">
+              <p id="mobile-nav-manage" className={mobileHeadingClass}>
+                Manage
+              </p>
+              {manageItems.map(mobileLink)}
+            </div>
+          )}
 
           {user && (
-            <div className="border-t border-white/50 mt-2 pt-2">
+            <div role="group" aria-labelledby="mobile-nav-account" className="border-t border-white/50 mt-2 pt-2 space-y-1">
+              <p id="mobile-nav-account" className={mobileHeadingClass}>
+                My account
+              </p>
               <p className="px-3 py-1 text-sm text-stone-600">Logged in as {user.name}</p>
+              {accountItems.map(mobileLink)}
               {isStaff && (
                 <a
                   href={MAIL_SERVICE_URL}

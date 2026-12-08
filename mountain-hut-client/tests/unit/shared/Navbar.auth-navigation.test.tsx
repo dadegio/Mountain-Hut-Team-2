@@ -67,7 +67,6 @@ describe("Navbar", () => {
     expect(screen.queryByText("Register")).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /hut mail/i })).not.toBeInTheDocument();
 
-    // MH-238: the personal pages are no longer in the top bar
     expect(screen.queryByText("My bookings")).not.toBeInTheDocument();
     expect(screen.queryByText("My hikes")).not.toBeInTheDocument();
 
@@ -133,7 +132,6 @@ describe("Navbar", () => {
     expect(screen.queryByText("Login")).not.toBeInTheDocument();
     expect(screen.queryByText("Register")).not.toBeInTheDocument();
 
-    // MH-238: Hut Mail is no longer in the top bar
     expect(screen.queryByRole("link", { name: /hut mail/i })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /user menu/i }));
@@ -145,6 +143,63 @@ describe("Navbar", () => {
     expect(mailLink).toHaveAttribute("target", "_blank");
     expect(mailLink).toHaveAttribute("rel", "noopener noreferrer");
     expect(within(menu).queryByText("My bookings")).not.toBeInTheDocument();
+  });
+
+  describe("Mobile menu groups (MH-238)", () => {
+    const linkNames = (group: HTMLElement) =>
+      within(group).queryAllByRole("link").map((link) => link.textContent);
+
+    function openMobileMenu() {
+      fireEvent.click(screen.getByRole("button", { name: "Toggle navigation menu" }));
+    }
+
+    it("lists the hiker's personal pages under My account, with no Manage group", () => {
+      renderNavbarAs(fakeUser("HIKER"));
+      openMobileMenu();
+
+      const account = screen.getByRole("group", { name: "My account" });
+      expect(linkNames(account)).toEqual(["My bookings", "My hikes"]);
+      expect(within(account).getByText("Logged in as Test")).toBeInTheDocument();
+      expect(within(account).getByRole("button", { name: "Logout" })).toBeInTheDocument();
+      expect(screen.queryByRole("group", { name: "Manage" })).not.toBeInTheDocument();
+
+      // the action links stay at the top, outside the groups
+      expect(screen.getAllByRole("link", { name: "Register a hike" }).length).toBeGreaterThanOrEqual(2);
+    });
+
+    it("lists the setup pages under Manage and Hut Mail under My account for staff", () => {
+      renderNavbarAs(fakeUser("EMPLOYEE"));
+      openMobileMenu();
+
+      const manage = screen.getByRole("group", { name: "Manage" });
+      expect(linkNames(manage)).toEqual(["Manage slots", "Manage menus"]);
+
+      const account = screen.getByRole("group", { name: "My account" });
+      expect(linkNames(account)).toEqual(["Hut Mail"]);
+      expect(within(account).getByRole("link", { name: /hut mail/i })).toHaveAttribute("target", "_blank");
+      expect(within(account).getByRole("button", { name: "Logout" })).toBeInTheDocument();
+
+      // Manage comes before My account
+      expect(manage.compareDocumentPosition(account) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it("shows no groups to guests", () => {
+      renderNavbarAs(null);
+      openMobileMenu();
+
+      expect(screen.queryByRole("group", { name: "Manage" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("group", { name: "My account" })).not.toBeInTheDocument();
+      expect(screen.getAllByRole("link", { name: "Login" }).length).toBeGreaterThanOrEqual(1);
+    });
+
+    it("closes the mobile menu when a grouped link is clicked", () => {
+      renderNavbarAs(fakeUser("EMPLOYEE"));
+      openMobileMenu();
+
+      fireEvent.click(within(screen.getByRole("group", { name: "Manage" })).getByRole("link", { name: "Manage menus" }));
+      expect(screen.getByRole("button", { name: "Toggle navigation menu" })).toHaveAttribute("aria-expanded", "false");
+      expect(screen.queryByRole("group", { name: "Manage" })).not.toBeInTheDocument();
+    });
   });
 
   describe("Manage dropdown (MH-238)", () => {

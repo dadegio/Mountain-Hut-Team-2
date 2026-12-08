@@ -7,6 +7,7 @@ import {
 } from "@playwright/test";
 import { SUGGESTED_ROUTES } from "../../src/hikes/utils/suggested-routes.ts";
 import { uniquePhone } from "./test-data.ts";
+import { clickNavMenuItem } from "./navbar.ts";
 
 // From the backend seed, see the server README
 const EMPLOYEE = {
@@ -262,7 +263,7 @@ test.describe("registering a hike (MH-20)", () => {
     expect(created.status()).toBe(201);
 
     await openAsNewHiker(page);
-    await page.getByRole("link", { name: "My hikes" }).click();
+    await clickNavMenuItem(page, "User menu", "My hikes");
 
     await expect(
       page.getByText("You haven't registered any hikes yet."),

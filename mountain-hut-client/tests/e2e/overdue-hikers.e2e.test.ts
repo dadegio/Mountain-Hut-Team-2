@@ -1,4 +1,5 @@
 import { test, expect, type APIRequestContext, type Browser, type Page } from '@playwright/test'
+import { clickNavMenuItem } from './navbar.ts'
 
 // MH-122: E2E tests of story MH-24 (identify overdue hikers).
 //
@@ -142,9 +143,7 @@ test.describe('MH-24: staff are alerted about overdue hikers', () => {
     second = (Object.keys(SEEDED) as SeededHiker[]).find((name) => name !== first)!
     await expect(banner(page)).toContainText(SEEDED[first].destination)
 
-    // The page stays usable: the banner is not a dialog in front of it
-    // exact: the dashboard has a "Manage slots" shortcut too
-    await page.getByRole('link', { name: 'Manage slots', exact: true }).click()
+    await clickNavMenuItem(page, 'Manage', 'Manage slots')
     await expect(page.getByRole('heading', { name: 'Slots and tables' })).toBeVisible()
     await expect(banner(page)).toBeVisible()
   })
@@ -168,7 +167,6 @@ test.describe('MH-24: staff are alerted about overdue hikers', () => {
     await expect(banner(page)).toHaveAccessibleName(`${second} is overdue`)
     await page.getByRole('button', { name: 'Remind me later' }).click()
     await expect(banner(page)).toHaveCount(0)
-    // Nobody took care of them yet
     await expect(badge(page)).toHaveAccessibleName('2 overdue hikers')
 
     await badge(page).click()

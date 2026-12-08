@@ -2,18 +2,13 @@ import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type R
 import { useLocation } from "react-router";
 
 type NavDropdownProps = {
-  /** accessible name of the toggle button */
   label: string;
-  /** what the button shows; gets whether the menu is open (e.g. to turn the chevron) */
   button: (isOpen: boolean) => ReactNode;
   buttonClassName: string;
   menuClassName: string;
-  /** the menu content; clickable entries need role="menuitem" */
   children: ReactNode;
 };
 
-// MH-238: one dropdown for the navbar. A click outside, Escape, a click on an item
-// and a route change all close it.
 export default function NavDropdown({ label, button, buttonClassName, menuClassName, children }: NavDropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -48,7 +43,6 @@ export default function NavDropdown({ label, button, buttonClassName, menuClassN
     };
   }, [isOpen]);
 
-  // a click on any menu item (link or button) closes the menu
   function handleMenuClick(event: ReactMouseEvent<HTMLDivElement>) {
     if ((event.target as Element).closest('[role="menuitem"]')) {
       setIsOpen(false);

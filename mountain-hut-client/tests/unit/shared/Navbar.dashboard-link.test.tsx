@@ -25,7 +25,6 @@ function renderNavbar(type: User['type'] | null, path = '/') {
   )
 }
 
-// Story MH-12: staff reach the dashboard from the navbar
 describe('Navbar dashboard link', () => {
   it.each(['EMPLOYEE', 'WARDEN'] as const)('is shown to %s', (type) => {
     renderNavbar(type)
@@ -44,7 +43,6 @@ describe('Navbar dashboard link', () => {
     screen.getAllByRole('link', { name: 'Dashboard' }).forEach((link) => {
       expect(link).not.toHaveAttribute('aria-current')
     })
-    // MH-238: Manage slots sits in the "Manage" dropdown
     fireEvent.click(screen.getByRole('button', { name: 'Manage' }))
     expect(screen.getByRole('menuitem', { name: 'Manage slots' })).toHaveAttribute('aria-current', 'page')
   })
