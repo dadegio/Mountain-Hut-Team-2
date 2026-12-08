@@ -126,10 +126,6 @@ export default function MenuEditor({ menu, dishes, onSave, onNewDish }: MenuEdit
           + Add course
         </button>
       )}
-      <p className="flex items-start gap-2 text-sm text-amber-800">
-        <Icon name="info" className="w-4 h-4 mt-0.5" />
-        Course positions are for editing only: the current backend saves dish associations, not their order.
-      </p>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-stone-200 pt-4">
         <span className="text-base text-stone-600"><span className="text-2xl font-semibold text-stone-900">{selected.length}</span> selected {selected.length === 1 ? "dish" : "dishes"}</span>
         <button type="submit" disabled={!valid || saving} className={primaryButton}>
