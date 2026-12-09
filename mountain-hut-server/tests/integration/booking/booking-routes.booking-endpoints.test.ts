@@ -18,7 +18,7 @@ import {
   tableAvailabilityTable,
   allergensTable,
   reservationAllergensTable,
-} from "../../../src/db/schema.ts";
+} from "#src/db/schema";
 import { resetTestDatabase } from "../../test-database.ts";
 import { romeDate } from "../helpers/date.ts";
 
@@ -29,7 +29,7 @@ import { romeDate } from "../helpers/date.ts";
  * A dedicated temporary SQLite database is created for this test file;
  * local.db, the seed database, and development reservations remain untouched.
  */
-vi.mock("../../../src/db/database.ts", async () => {
+vi.mock("#src/db/database", async () => {
   const { createIsolatedTestDatabase } = await import("../../test-database.ts");
   const { db, client, cleanup } = createIsolatedTestDatabase();
   return {
@@ -41,13 +41,13 @@ vi.mock("../../../src/db/database.ts", async () => {
 
 // Imports are intentionally AFTER vi.mock: buildApp -> routes -> booking service
 // must all use the same temporary SQLite database connection.
-const { db: testDb } = await import("../../../src/db/database.ts");
+const { db: testDb } = await import("#src/db/database");
 const { __integrationTestClient: client, __integrationTestCleanup: cleanup } =
-  (await import("../../../src/db/database.ts")) as unknown as {
+  (await import("#src/db/database")) as unknown as {
     __integrationTestClient: Client;
     __integrationTestCleanup: () => void;
   };
-const { buildApp } = await import("../../../src/server.ts");
+const { buildApp } = await import("#src/server");
 const app = buildApp({ logger: false });
 
 let passwordHash = "";
@@ -395,8 +395,7 @@ describe("POST /api/v1/bookings — MH-18 integration", () => {
   });
 
   it("500: returns internal server error on unexpected database failure", async () => {
-    const bookingModule =
-      await import("../../../src/booking/services/booking.ts");
+    const bookingModule = await import("#src/booking/services/booking");
     const spy = vi
       .spyOn(bookingModule, "createBooking")
       .mockRejectedValueOnce(new Error("Database disconnected"));
@@ -410,7 +409,7 @@ describe("POST /api/v1/bookings — MH-18 integration", () => {
 
   it("sends a confirmation email to the hiker when a booking is placed", async () => {
     const confirmationModule =
-      await import("../../../src/booking/services/booking-notification.ts");
+      await import("#src/booking/services/booking-notification");
     const sendSpy = vi.spyOn(confirmationModule, "sendBookingConfirmation");
 
     const response = await postBooking({ slotId: 1, partySize: 2 });
@@ -810,8 +809,7 @@ describe("POST /api/v1/staff/bookings — MH-07 existing hiker", () => {
   });
 
   it("201: staff can book within two hours of the slot start, while an hiker cannot", async () => {
-    const { hutSlotStartMs } =
-      await import("../../../src/booking/rules/booking-rules.ts");
+    const { hutSlotStartMs } = await import("#src/booking/rules/booking-rules");
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(hutSlotStartMs(futureDate, "11:00")));
     try {
@@ -830,8 +828,7 @@ describe("POST /api/v1/staff/bookings — MH-07 existing hiker", () => {
   });
 
   it("201: staff can book immediately before the slot starts", async () => {
-    const { hutSlotStartMs } =
-      await import("../../../src/booking/rules/booking-rules.ts");
+    const { hutSlotStartMs } = await import("#src/booking/rules/booking-rules");
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(hutSlotStartMs(futureDate, "12:00") - 1));
     try {
@@ -848,8 +845,7 @@ describe("POST /api/v1/staff/bookings — MH-07 existing hiker", () => {
   });
 
   it("409: staff cannot book after the slot starts but before its end", async () => {
-    const { hutSlotStartMs } =
-      await import("../../../src/booking/rules/booking-rules.ts");
+    const { hutSlotStartMs } = await import("#src/booking/rules/booking-rules");
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(hutSlotStartMs(futureDate, "12:30")));
     try {
@@ -869,8 +865,7 @@ describe("POST /api/v1/staff/bookings — MH-07 existing hiker", () => {
   });
 
   it("409: staff cannot book at the exact start of the slot", async () => {
-    const { hutSlotStartMs } =
-      await import("../../../src/booking/rules/booking-rules.ts");
+    const { hutSlotStartMs } = await import("#src/booking/rules/booking-rules");
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(hutSlotStartMs(futureDate, "12:00")));
     try {
@@ -915,8 +910,7 @@ describe("POST /api/v1/staff/bookings — MH-07 existing hiker", () => {
   });
 
   it("500: does not expose unexpected server errors", async () => {
-    const bookingModule =
-      await import("../../../src/booking/services/booking.ts");
+    const bookingModule = await import("#src/booking/services/booking");
     const spy = vi
       .spyOn(bookingModule, "createBooking")
       .mockRejectedValueOnce(new Error("DB unavailable"));
@@ -1095,8 +1089,7 @@ describe("MH-78: allergens integration (MH-05)", () => {
     });
 
     it("returns a logged internal error when listing bookings fails", async () => {
-      const bookingModule =
-        await import("../../../src/booking/services/list-bookings.ts");
+      const bookingModule = await import("#src/booking/services/list-bookings");
       const spy = vi
         .spyOn(bookingModule, "listBookingsForUser")
         .mockRejectedValueOnce(new Error("Database disconnected"));
@@ -1115,7 +1108,7 @@ describe("MH-78: allergens integration (MH-05)", () => {
     });
 
     it("keeps a successful booking when preparing its confirmation email fails", async () => {
-      const rules = await import("../../../src/booking/rules/booking-rules.ts");
+      const rules = await import("#src/booking/rules/booking-rules");
       const spy = vi
         .spyOn(rules, "hutSlotStartMs")
         .mockImplementationOnce(() => {
@@ -1132,7 +1125,7 @@ describe("MH-78: allergens integration (MH-05)", () => {
 
     it("keeps a successful booking when sending its confirmation email rejects", async () => {
       const confirmation =
-        await import("../../../src/booking/services/booking-notification.ts");
+        await import("#src/booking/services/booking-notification");
       const spy = vi
         .spyOn(confirmation, "sendBookingConfirmation")
         .mockRejectedValueOnce(new Error("SMTP unavailable"));
@@ -1149,8 +1142,7 @@ describe("MH-78: allergens integration (MH-05)", () => {
       await client.execute(
         "UPDATE users SET name = '', surname = '' WHERE id = 1",
       );
-      const bookingModule =
-        await import("../../../src/booking/services/booking.ts");
+      const bookingModule = await import("#src/booking/services/booking");
       const createSpy = vi
         .spyOn(bookingModule, "createBooking")
         .mockResolvedValueOnce({
@@ -1167,7 +1159,7 @@ describe("MH-78: allergens integration (MH-05)", () => {
           reservations: [],
         });
       const confirmation =
-        await import("../../../src/booking/services/booking-notification.ts");
+        await import("#src/booking/services/booking-notification");
       const emailSpy = vi
         .spyOn(confirmation, "sendBookingConfirmation")
         .mockResolvedValueOnce(true);
@@ -1339,7 +1331,7 @@ describe("MH-78: allergens integration (MH-05)", () => {
       "passes the right requirements text for %s",
       async (_name, extra, expected) => {
         const confirmationModule =
-          await import("../../../src/booking/services/booking-notification.ts");
+          await import("#src/booking/services/booking-notification");
         const sendSpy = vi.spyOn(confirmationModule, "sendBookingConfirmation");
         try {
           const response = await postBooking({

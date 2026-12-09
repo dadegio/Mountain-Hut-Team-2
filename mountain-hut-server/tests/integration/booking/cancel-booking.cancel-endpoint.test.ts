@@ -18,13 +18,13 @@ import {
   tablesTable,
   timeSlotTable,
   usersTable,
-} from "../../../src/db/schema.ts";
+} from "#src/db/schema";
 import { resetTestDatabase } from "../../test-database.ts";
 import { loginAndGetCookie } from "../helpers/auth.ts";
 import { romeDate } from "../helpers/date.ts";
 
 // Exercise real DELETE /api/v1/bookings/:bookingId endpoint against isolated SQLite database.
-vi.mock("../../../src/db/database.ts", async () => {
+vi.mock("#src/db/database", async () => {
   const { createIsolatedTestDatabase } = await import("../../test-database.ts");
   const { db, client, cleanup } = createIsolatedTestDatabase();
   return {
@@ -34,15 +34,17 @@ vi.mock("../../../src/db/database.ts", async () => {
   };
 });
 
-const { db: testDb } = await import("../../../src/db/database.ts");
+const { db: testDb } = await import("#src/db/database");
 const { __integrationTestClient: client, __integrationTestCleanup: cleanup } =
-  (await import("../../../src/db/database.ts")) as unknown as {
+  (await import("#src/db/database")) as unknown as {
     __integrationTestClient: Client;
     __integrationTestCleanup: () => void;
   };
-const { SmtpEmailSender } = await import("../../../src/notifications/sender.ts");
-const mail = vi.spyOn(SmtpEmailSender.prototype, "send").mockResolvedValue(undefined);
-const { buildApp } = await import("../../../src/server.ts");
+const { SmtpEmailSender } = await import("#src/notifications/sender");
+const mail = vi
+  .spyOn(SmtpEmailSender.prototype, "send")
+  .mockResolvedValue(undefined);
+const { buildApp } = await import("#src/server");
 const app = buildApp({ logger: false });
 
 const TEST_PASSWORD = "test-password-cancel-106";
@@ -291,11 +293,15 @@ describe("MH-106: DELETE /api/v1/bookings/:bookingId — Cancel a booking API", 
       expect(res.statusCode).toBe(200);
       expect(res.json()).toEqual({ id: 29, status: "CANCELED" });
       expect(mail).toHaveBeenCalledTimes(1);
-      expect(mail).toHaveBeenCalledWith(expect.objectContaining({
-        to: emails[1],
-        subject: "Booking canceled MH-29",
-        text: expect.stringContaining("Allergens: Peanuts. Details: Window seat"),
-      }));
+      expect(mail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: emails[1],
+          subject: "Booking canceled MH-29",
+          text: expect.stringContaining(
+            "Allergens: Peanuts. Details: Window seat",
+          ),
+        }),
+      );
     });
 
     it("200: cancels a single-table booking and updates status to CANCELED", async () => {
@@ -409,8 +415,7 @@ describe("MH-106: DELETE /api/v1/bookings/:bookingId — Cancel a booking API", 
     });
 
     it("500: returns internal server error on unexpected cancellation failure", async () => {
-      const cancelModule =
-        await import("../../../src/booking/services/cancel-booking.ts");
+      const cancelModule = await import("#src/booking/services/cancel-booking");
       const spy = vi
         .spyOn(cancelModule, "cancelBookingWithDetails")
         .mockRejectedValueOnce(new Error("Unexpected failure"));

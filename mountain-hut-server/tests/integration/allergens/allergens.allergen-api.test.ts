@@ -8,10 +8,10 @@ import {
   vi,
 } from "vitest";
 import type { Client } from "@libsql/client";
-import { allergensTable } from "../../../src/db/schema.ts";
+import { allergensTable } from "#src/db/schema";
 import { resetTestDatabase } from "../../test-database.ts";
 
-vi.mock("../../../src/db/database.ts", async () => {
+vi.mock("#src/db/database", async () => {
   const { createIsolatedTestDatabase } = await import("../../test-database.ts");
   const { db, client, cleanup } = createIsolatedTestDatabase();
   return {
@@ -21,13 +21,13 @@ vi.mock("../../../src/db/database.ts", async () => {
   };
 });
 
-const { db: testDb } = await import("../../../src/db/database.ts");
+const { db: testDb } = await import("#src/db/database");
 const { __integrationTestClient: client, __integrationTestCleanup: cleanup } =
-  (await import("../../../src/db/database.ts")) as unknown as {
+  (await import("#src/db/database")) as unknown as {
     __integrationTestClient: Client;
     __integrationTestCleanup: () => void;
   };
-const { buildApp } = await import("../../../src/server.ts");
+const { buildApp } = await import("#src/server");
 const { AllergenRepository } =
   await import("#src/menus/allergens/allergen-repository");
 

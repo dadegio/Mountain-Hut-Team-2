@@ -16,12 +16,12 @@ import {
   timeSlotTable,
   tablesTable,
   tableAvailabilityTable,
-} from "../../../src/db/schema.ts";
+} from "#src/db/schema";
 import { resetTestDatabase } from "../../test-database.ts";
 import { loginAndGetCookie } from "../helpers/auth.ts";
 import { romeDate } from "../helpers/date.ts";
 
-vi.mock("../../../src/db/database.ts", async () => {
+vi.mock("#src/db/database", async () => {
   const { createIsolatedTestDatabase } = await import("../../test-database.ts");
   const { db, client, cleanup } = createIsolatedTestDatabase();
   return {
@@ -31,13 +31,13 @@ vi.mock("../../../src/db/database.ts", async () => {
   };
 });
 
-const { db: testDb } = await import("../../../src/db/database.ts");
+const { db: testDb } = await import("#src/db/database");
 const { __integrationTestClient: client, __integrationTestCleanup: cleanup } =
-  (await import("../../../src/db/database.ts")) as unknown as {
+  (await import("#src/db/database")) as unknown as {
     __integrationTestClient: Client;
     __integrationTestCleanup: () => void;
   };
-const { buildApp } = await import("../../../src/server.ts");
+const { buildApp } = await import("#src/server");
 const app = buildApp({ logger: false });
 
 const TEST_PASSWORD = "mh24-staff-integration-password";
@@ -314,7 +314,7 @@ describe("MH-24: Integration tests — Reserve for a hiker (MH-07)", () => {
   describe("Suite 2: Late-Booking Window & Cutoff Rules (Staff vs Hiker)", () => {
     it("within 2 hours of slot start: Hiker self-booking is rejected (409) while Staff booking succeeds (201)", async () => {
       const { hutSlotStartMs } =
-        await import("../../../src/booking/rules/booking-rules.ts");
+        await import("#src/booking/rules/booking-rules");
       // Set system clock to 11:15 (45 minutes before slot 1 start at 12:00)
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(new Date(hutSlotStartMs(futureDate1, "11:15")));
@@ -342,7 +342,7 @@ describe("MH-24: Integration tests — Reserve for a hiker (MH-07)", () => {
 
     it("staff can reserve for a hiker up to 1 second before slot start", async () => {
       const { hutSlotStartMs } =
-        await import("../../../src/booking/rules/booking-rules.ts");
+        await import("#src/booking/rules/booking-rules");
       // Slot 1 starts at 12:00
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(new Date(hutSlotStartMs(futureDate1, "12:00") - 1000));
@@ -361,7 +361,7 @@ describe("MH-24: Integration tests — Reserve for a hiker (MH-07)", () => {
 
     it("staff CANNOT reserve for a slot that has already started (409)", async () => {
       const { hutSlotStartMs } =
-        await import("../../../src/booking/rules/booking-rules.ts");
+        await import("#src/booking/rules/booking-rules");
       // Slot 1 starts at 12:00; test at 12:05
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(new Date(hutSlotStartMs(futureDate1, "12:05")));
@@ -382,7 +382,7 @@ describe("MH-24: Integration tests — Reserve for a hiker (MH-07)", () => {
 
     it("staff CANNOT reserve for a slot at the exact start timestamp (409)", async () => {
       const { hutSlotStartMs } =
-        await import("../../../src/booking/rules/booking-rules.ts");
+        await import("#src/booking/rules/booking-rules");
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(new Date(hutSlotStartMs(futureDate1, "12:00")));
 

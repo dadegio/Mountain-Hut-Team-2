@@ -11,15 +11,12 @@ import type { Client } from "@libsql/client";
 import { StatusCodes } from "http-status-codes";
 import argon2 from "argon2";
 import { eq } from "drizzle-orm";
-import {
-  usersTable,
-  passwordResetTokensTable,
-} from "../../../src/db/schema.ts";
+import { usersTable, passwordResetTokensTable } from "#src/db/schema";
 import { resetTestDatabase } from "../../test-database.ts";
 import { loginAndGetCookie } from "../helpers/auth.ts";
-import { emailSender } from "../../../src/notifications/sender.ts";
+import { emailSender } from "#src/notifications/sender";
 
-vi.mock("../../../src/db/database.ts", async () => {
+vi.mock("#src/db/database", async () => {
   const { createIsolatedTestDatabase } = await import("../../test-database.ts");
   const { db, client, cleanup } = createIsolatedTestDatabase();
   return { db, __userTestClient: client, __userTestCleanup: cleanup };
@@ -31,13 +28,13 @@ const {
   db: testDb,
   __userTestClient: client,
   __userTestCleanup: cleanup,
-} = (await import("../../../src/db/database.ts")) as unknown as {
-  db: (typeof import("../../../src/db/database.ts"))["db"];
+} = (await import("#src/db/database")) as unknown as {
+  db: (typeof import("#src/db/database"))["db"];
   __userTestClient: Client;
   __userTestCleanup: () => void;
 };
 
-const { buildApp } = await import("../../../src/server.ts");
+const { buildApp } = await import("#src/server");
 const app = buildApp({ logger: false });
 
 const TEST_PASSWORD = "Password123!";

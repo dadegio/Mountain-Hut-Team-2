@@ -10,28 +10,30 @@ import {
 import type { Client } from "@libsql/client";
 import argon2 from "argon2";
 import { eq } from "drizzle-orm";
-import { hikesTable, usersTable } from "../../../src/db/schema.ts";
+import { hikesTable, usersTable } from "#src/db/schema";
 import { resetTestDatabase } from "../../test-database.ts";
 import { loginAndGetCookie } from "../helpers/auth.ts";
 
-vi.mock("../../../src/db/database.ts", async () => {
-  const { createIsolatedTestDatabase } = await import(
-    "../../test-database.ts"
-  );
+vi.mock("#src/db/database", async () => {
+  const { createIsolatedTestDatabase } = await import("../../test-database.ts");
   const { db, client, cleanup } = createIsolatedTestDatabase();
-  return { db, __hikeCompletionClient: client, __hikeCompletionCleanup: cleanup };
+  return {
+    db,
+    __hikeCompletionClient: client,
+    __hikeCompletionCleanup: cleanup,
+  };
 });
 
 const {
   db: testDb,
   __hikeCompletionClient: client,
   __hikeCompletionCleanup: cleanup,
-} = (await import("../../../src/db/database.ts")) as unknown as {
-  db: typeof import("../../../src/db/database.ts")["db"];
+} = (await import("#src/db/database")) as unknown as {
+  db: (typeof import("#src/db/database"))["db"];
   __hikeCompletionClient: Client;
   __hikeCompletionCleanup: () => void;
 };
-const { buildApp } = await import("../../../src/server.ts");
+const { buildApp } = await import("#src/server");
 const app = buildApp({ logger: false });
 
 const PASSWORD = "hike-completion-password";
@@ -127,16 +129,31 @@ describe("MH-196: PATCH /api/v1/hikes/:id/complete — integration tests", () =>
   it("401 / 403 / 400: enforces authentication, hiker role, and valid hike id", async () => {
     const hike = await insertHike(1, -2);
 
-    expect((await request("PATCH", `/api/v1/hikes/${hike.id}/complete`)).statusCode).toBe(401);
-    expect((await request("PATCH", `/api/v1/hikes/${hike.id}/complete`, staffCookie)).statusCode).toBe(403);
-    expect((await request("PATCH", "/api/v1/hikes/not-an-id/complete", hikerCookie)).statusCode).toBe(400);
-    expect((await request("PATCH", "/api/v1/hikes/0/complete", hikerCookie)).statusCode).toBe(400);
+    expect(
+      (await request("PATCH", `/api/v1/hikes/${hike.id}/complete`)).statusCode,
+    ).toBe(401);
+    expect(
+      (await request("PATCH", `/api/v1/hikes/${hike.id}/complete`, staffCookie))
+        .statusCode,
+    ).toBe(403);
+    expect(
+      (await request("PATCH", "/api/v1/hikes/not-an-id/complete", hikerCookie))
+        .statusCode,
+    ).toBe(400);
+    expect(
+      (await request("PATCH", "/api/v1/hikes/0/complete", hikerCookie))
+        .statusCode,
+    ).toBe(400);
   });
 
   it("200: persists completion timestamp and outcome for a started hike", async () => {
     const hike = await insertHike(1, -2);
 
-    const res = await request("PATCH", `/api/v1/hikes/${hike.id}/complete`, hikerCookie);
+    const res = await request(
+      "PATCH",
+      `/api/v1/hikes/${hike.id}/complete`,
+      hikerCookie,
+    );
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({
       id: hike.id,
@@ -155,7 +172,11 @@ describe("MH-196: PATCH /api/v1/hikes/:id/complete — integration tests", () =>
   it("200: marks completion before planned departure as CANCELLED", async () => {
     const upcomingHike = await insertHike(1, 24);
 
-    const res = await request("PATCH", `/api/v1/hikes/${upcomingHike.id}/complete`, hikerCookie);
+    const res = await request(
+      "PATCH",
+      `/api/v1/hikes/${upcomingHike.id}/complete`,
+      hikerCookie,
+    );
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({
       id: upcomingHike.id,
@@ -167,7 +188,11 @@ describe("MH-196: PATCH /api/v1/hikes/:id/complete — integration tests", () =>
   it("404: enforces ownership and returns 404 for another hiker's or missing hike", async () => {
     const hike = await insertHike(1, -2);
 
-    const otherRes = await request("PATCH", `/api/v1/hikes/${hike.id}/complete`, otherCookie);
+    const otherRes = await request(
+      "PATCH",
+      `/api/v1/hikes/${hike.id}/complete`,
+      otherCookie,
+    );
     expect(otherRes.statusCode).toBe(404);
     expect(otherRes.json()).toEqual({ error: "Hike not found" });
 
@@ -178,20 +203,34 @@ describe("MH-196: PATCH /api/v1/hikes/:id/complete — integration tests", () =>
       .where(eq(hikesTable.id, hike.id));
     expect(persisted.completedAt).toBeNull();
 
-    const missingRes = await request("PATCH", "/api/v1/hikes/99999/complete", hikerCookie);
+    const missingRes = await request(
+      "PATCH",
+      "/api/v1/hikes/99999/complete",
+      hikerCookie,
+    );
     expect(missingRes.statusCode).toBe(404);
   });
 
   it("409: rejects repeated completion requests and preserves original completedAt", async () => {
     const hike = await insertHike(1, -2);
 
-    const first = await request("PATCH", `/api/v1/hikes/${hike.id}/complete`, hikerCookie);
+    const first = await request(
+      "PATCH",
+      `/api/v1/hikes/${hike.id}/complete`,
+      hikerCookie,
+    );
     expect(first.statusCode).toBe(200);
     const originalCompletedAt = first.json().completedAt;
 
-    const second = await request("PATCH", `/api/v1/hikes/${hike.id}/complete`, hikerCookie);
+    const second = await request(
+      "PATCH",
+      `/api/v1/hikes/${hike.id}/complete`,
+      hikerCookie,
+    );
     expect(second.statusCode).toBe(409);
-    expect(second.json()).toEqual({ error: "Hike already completed or cancelled" });
+    expect(second.json()).toEqual({
+      error: "Hike already completed or cancelled",
+    });
 
     const [persisted] = await testDb
       .select()
@@ -218,12 +257,20 @@ describe("MH-196: PATCH /api/v1/hikes/:id/complete — integration tests", () =>
 
     const beforeList = await request("GET", "/api/v1/hikes/mine", hikerCookie);
     expect(beforeList.statusCode).toBe(200);
-    const activeIdsBefore = (beforeList.json() as Array<{ id: number; completedAt: string | null }>)
+    const activeIdsBefore = (
+      beforeList.json() as Array<{ id: number; completedAt: string | null }>
+    )
       .filter((h) => h.completedAt === null)
       .map((h) => h.id);
-    expect(activeIdsBefore).toEqual(expect.arrayContaining([activeBefore.id, toComplete.id]));
+    expect(activeIdsBefore).toEqual(
+      expect.arrayContaining([activeBefore.id, toComplete.id]),
+    );
 
-    const completeRes = await request("PATCH", `/api/v1/hikes/${toComplete.id}/complete`, hikerCookie);
+    const completeRes = await request(
+      "PATCH",
+      `/api/v1/hikes/${toComplete.id}/complete`,
+      hikerCookie,
+    );
     expect(completeRes.statusCode).toBe(200);
 
     const afterList = await request("GET", "/api/v1/hikes/mine", hikerCookie);
