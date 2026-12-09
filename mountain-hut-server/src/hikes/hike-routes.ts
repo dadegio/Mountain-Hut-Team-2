@@ -1,3 +1,4 @@
+import { errorSchema } from "#src/shared/schemas";
 import type { FastifyPluginAsync } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { StatusCodes } from "http-status-codes";
@@ -237,7 +238,7 @@ Updates the total party size and replaces the list of additional companions for 
         params: hikeParamsSchema,
         response: {
           [StatusCodes.OK]: overdueNotificationReadSchema,
-          [StatusCodes.NOT_FOUND]: z.object({ error: z.string() }),
+          [StatusCodes.NOT_FOUND]: errorSchema,
         },
       },
     },

@@ -1,9 +1,9 @@
+import { bookingEmailDetails } from "../services/booking-email-details.ts";
+import { sendRouteError } from "#src/shared/errors";
 import type { FastifyInstance } from "fastify";
 import { BookingError } from "../services/booking.ts";
 import { cancelBookingWithDetails } from "../services/cancel-booking.ts";
-import { hutSlotStartMs } from "../rules/booking-rules.ts";
 import {
-  formatBookingRequirements,
   sendBookingCancellation,
 } from "../services/booking-notification.ts";
 import { SmtpEmailSender, type EmailSender } from "../../notifications/sender.ts";
@@ -64,24 +64,16 @@ reservations for this booking are set to \`CANCELED\`, releasing the seats.`,
         });
 
         if (request.user!.email) {
-          void sendBookingCancellation(mailSender, request.user!.email, {
-            reference: `MH-${result.id}`,
-            hikerName: `${request.user!.name} ${request.user!.surname ?? ""}`.trim(),
-            slotStart: new Date(hutSlotStartMs(slot.date, slot.from)),
-            slotEnd: new Date(hutSlotStartMs(slot.date, slot.to)),
-            partySize,
-            requirements: formatBookingRequirements(description, allergens),
-          }).catch((err) => {
+          void sendBookingCancellation(mailSender, request.user!.email, bookingEmailDetails(
+              `MH-${result.id}`, `${request.user!.name} ${request.user!.surname ?? ""}`.trim(),
+              slot, partySize, description, allergens,
+            )).catch((err) => {
             request.log.error({ err, bookingId }, "Failed to send booking cancellation email");
           });
         }
         return reply.status(200).send(result);
       } catch (error) {
-        if (error instanceof BookingError) {
-          return reply.status(error.statusCode).send({ error: error.message });
-        }
-        request.log.error(error);
-        return reply.status(500).send({ error: "Internal server error" });
+        return sendRouteError(request, reply, error, BookingError);
       }
     },
   );

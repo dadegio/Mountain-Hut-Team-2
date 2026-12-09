@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { cancelBooking } from "../../../src/booking/services/cancel-booking.ts";
-import { db } from "../../../src/db/database.ts";
+import { cancelBooking } from "#src/booking/services/cancel-booking";
+import { db } from "#src/db/database";
 
 // Mock db
-vi.mock("../../../src/db/database.ts", () => ({
+vi.mock("#src/db/database", () => ({
   db: { transaction: vi.fn() },
 }));
 
@@ -30,10 +30,7 @@ describe("cancelBooking (Unit Tests)", () => {
   let mockUpdateSet: ReturnType<typeof vi.fn>;
   let mockUpdateWhere: ReturnType<typeof vi.fn>;
 
-  function setupTransactionMocks(
-    userResult: any[],
-    reservationResult: any[],
-  ) {
+  function setupTransactionMocks(userResult: any[], reservationResult: any[]) {
     const mockLimit = vi
       .fn()
       .mockResolvedValueOnce(userResult) // 1st query: usersTable

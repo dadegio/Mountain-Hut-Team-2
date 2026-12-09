@@ -3,8 +3,8 @@ import {
   renderBookingConfirmation,
   sendBookingConfirmation,
   type BookingConfirmation,
-} from "../../../src/booking/services/booking-notification.ts";
-import { renderTemporaryAccountEmail } from "../../../src/notifications/utils.ts";
+} from "#src/booking/services/booking-notification";
+import { renderTemporaryAccountEmail } from "#src/notifications/utils";
 
 const booking: BookingConfirmation = {
   reference: "MH-123",

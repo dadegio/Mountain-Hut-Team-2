@@ -1,3 +1,5 @@
+import { positiveIdField, bookingPartySizeField } from "#src/shared/fields";
+import { sendRouteError, sendValidationError } from "#src/shared/errors";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { BookingError, createBooking } from "../services/booking.ts";
@@ -7,9 +9,9 @@ import { requireStaff } from "#src/shared/hooks/require-role";
 // depends on separate schema/auth work and is intentionally not accepted here.
 const staffBookingSchema = z
   .object({
-    hikerId: z.number().int().positive(),
-    slotId: z.number().int().positive(),
-    partySize: z.number().int().positive().max(1000),
+    hikerId: positiveIdField,
+    slotId: positiveIdField,
+    partySize: bookingPartySizeField,
   })
   .strict();
 
@@ -42,10 +44,7 @@ staff can book until the slot starts. No confirmation email is sent.`,
     async (request, reply) => {
       const parsed = staffBookingSchema.safeParse(request.body);
       if (!parsed.success) {
-        return reply.status(400).send({
-          error: "Invalid request body",
-          details: parsed.error.issues,
-        });
+        return sendValidationError(reply, "Invalid request body", parsed.error.issues);
       }
 
       const { hikerId, slotId, partySize } = parsed.data;
@@ -60,11 +59,7 @@ staff can book until the slot starts. No confirmation email is sent.`,
         });
         return reply.status(201).send(booking);
       } catch (error) {
-        if (error instanceof BookingError) {
-          return reply.status(error.statusCode).send({ error: error.message });
-        }
-        request.log.error(error);
-        return reply.status(500).send({ error: "Internal server error" });
+        return sendRouteError(request, reply, error, BookingError);
       }
     },
   );
