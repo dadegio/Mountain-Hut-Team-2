@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { clickNavMenuItem } from './navbar.ts'
 
 // "YYYY-MM-DD" in local time
 function toDateString(d: Date): string {
@@ -61,7 +62,7 @@ test.describe('MH-06: Change a booking E2E tests', () => {
     await bookTable(page, /12:00/, 2)
 
     // Navigate to My bookings
-    await page.getByRole('navigation').getByRole('link', { name: 'My bookings' }).click()
+    await clickNavMenuItem(page, 'User menu', 'My bookings')
     await expect(page).toHaveURL(/\/my-bookings/)
     await expect(page.getByRole('heading', { name: 'My bookings' })).toBeVisible()
 
@@ -89,7 +90,7 @@ test.describe('MH-06: Change a booking E2E tests', () => {
     await bookTable(page, /12:00/, 2)
 
     // Navigate to My bookings
-    await page.getByRole('navigation').getByRole('link', { name: 'My bookings' }).click()
+    await clickNavMenuItem(page, 'User menu', 'My bookings')
     await expect(page).toHaveURL(/\/my-bookings/)
     await expect(page.getByText('12:00–13:00 · 2 people')).toBeVisible()
 
@@ -146,7 +147,7 @@ test.describe('MH-06: Change a booking E2E tests', () => {
     await registerAndLoginHiker(page, 'change-notes')
     await bookTable(page, /12:00/, 2)
 
-    await page.getByRole('navigation').getByRole('link', { name: 'My bookings' }).click()
+    await clickNavMenuItem(page, 'User menu', 'My bookings')
     await expect(page).toHaveURL(/\/my-bookings/)
 
     await page.getByRole('button', { name: 'Change' }).click()
