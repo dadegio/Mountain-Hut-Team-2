@@ -35,7 +35,8 @@ All `/api` requests are proxied to the Fastify backend at `http://localhost:3000
 | `npm run test:unit`     | Run only `tests/unit/`                                    |
 | `npm run test:watch`    | Run Vitest in watch mode                                  |
 | `npm run test:coverage` | Generate V8 code coverage report                          |
-| `npm run test:e2e`      | Run Playwright end-to-end tests (`tests/e2e/`)            |
+| `npm run test:e2e`      | Run Playwright against isolated application stacks      |
+| `npm run test:e2e:external` | Run against a manually started backend (legacy)       |
 
 ---
 
@@ -167,6 +168,38 @@ VITE_MAIL_SERVICE_URL=http://localhost:8025
 ```
 
 ---
+
+## End-to-end testing (MH-276)
+
+Install dependencies in both packages and install the Chromium browser before
+running `npm run test:e2e` on macOS or Linux. No manually started backend is
+required. The runner uses two Playwright shards by default, with one worker,
+a fresh temporary SQLite database, and independent backend and Vite ports per
+shard. The normal local database is never seeded or modified. A test-only seed
+makes the first overdue alert due at startup, and SMTP is restricted to localhost
+(port 1025); Mailpit is optional for browser tests, not a replacement for the
+separate SMTP delivery integration tests.
+
+```bash
+# Compare elapsed times with identical isolated setup
+E2E_SHARDS=1 npm run test:e2e
+E2E_SHARDS=2 npm run test:e2e
+
+# Run one file only (one shard unless explicitly configured)
+npm run test:e2e -- overdue-hikers.e2e.test.ts
+
+# Legacy workflow for a manually started backend and database
+npm run test:e2e:external
+```
+
+The runner cleans up child processes and temporary databases after each run.
+Failure diagnostics are saved in `test-results/server-logs`, with Playwright
+results and CI HTML reports separated by shard. `E2E_SHARDS` accepts 1–4;
+only increase it after benchmarking available CPU and memory. Keep one worker
+per database because the existing scenarios mutate shared state within a shard.
+
+---
+
 
 ## Test Structure
 
