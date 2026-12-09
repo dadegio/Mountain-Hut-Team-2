@@ -32,6 +32,7 @@ export default function ConfirmDialog({
   const messageId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
+  const backdropRef = useRef<HTMLDivElement>(null);
   // latest onCancel, so a new function from the parent does not re-run the effect below
   const onCancelRef = useRef(onCancel);
 
@@ -58,9 +59,17 @@ export default function ConfirmDialog({
       }
     }
 
+    function handleMouseDown(event: MouseEvent) {
+      if (event.target === backdropRef.current) {
+        onCancelRef.current();
+      }
+    }
+
     document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("mousedown", handleMouseDown);
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("mousedown", handleMouseDown);
       previouslyFocused?.focus?.();
     };
   }, [open]);
@@ -70,10 +79,8 @@ export default function ConfirmDialog({
   // rendered in <body> so that the fixed overlay is not trapped inside the navbar
   return createPortal(
     <div
+      ref={backdropRef}
       className="fixed inset-0 z-[100] flex items-center justify-center bg-stone-900/50 px-4 backdrop-blur-xs"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onCancel();
-      }}
     >
       <div
         role="alertdialog"
