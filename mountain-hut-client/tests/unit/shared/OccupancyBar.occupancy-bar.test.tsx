@@ -20,7 +20,7 @@ describe('OccupancyBar', () => {
     const meter = screen.getByRole('meter')
 
     expect(meter).toHaveClass('bg-stone-100', 'ring-1', 'ring-inset', 'ring-stone-400')
-    expect(meter.firstElementChild).toHaveClass('bg-blue-600')
+    expect(meter.firstElementChild).toHaveClass('bg-green-700')
     expect(screen.getByText('4 booked')).toHaveClass('text-stone-700')
     expect(screen.getByText('2 available')).toHaveClass('text-stone-700')
   })

@@ -32,7 +32,7 @@ export default function OccupancyBar({ booked, total, showLabels = false, size =
         aria-valuenow={taken}
         className={`flex ${height} overflow-hidden rounded-full bg-stone-100 ring-1 ring-inset ring-stone-400`}
       >
-        <div className="bg-blue-600 transition-[width] duration-500" style={{ width: `${(taken / total) * 100}%` }} />
+        <div className="bg-green-700 transition-[width] duration-500" style={{ width: `${(taken / total) * 100}%` }} />
       </div>
       {showLabels && (
         <p className="flex justify-between gap-2 text-sm font-medium">
