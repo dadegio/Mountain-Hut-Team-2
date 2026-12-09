@@ -11,6 +11,7 @@ import type { Client } from "@libsql/client";
 import argon2 from "argon2";
 import { hikesTable, usersTable } from "#src/db/schema";
 import { resetTestDatabase } from "../../test-database.ts";
+import { loginAndGetCookie } from "../helpers/auth.ts";
 
 /**
  * MH-141: integration tests for MH-20 (register a hike), through the real
@@ -43,16 +44,7 @@ let bruno = "";
 let staff = "";
 
 async function login(email: string) {
-  const response = await app.inject({
-    method: "POST",
-    url: "/api/v1/auth/login",
-    payload: { email, password: PASSWORD },
-  });
-  expect(response.statusCode).toBe(200);
-  return [response.headers["set-cookie"]]
-    .flat()
-    .map((c) => String(c).split(";")[0])
-    .join("; ");
+  return loginAndGetCookie(app, email, PASSWORD);
 }
 
 function registerHike(cookie: string, hike: object) {

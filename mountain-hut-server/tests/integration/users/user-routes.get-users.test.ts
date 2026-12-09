@@ -11,6 +11,7 @@ import type { Client } from "@libsql/client";
 import argon2 from "argon2";
 import { usersTable } from "../../../src/db/schema.ts";
 import { resetTestDatabase } from "../../test-database.ts";
+import { loginAndGetCookie } from "../helpers/auth.ts";
 
 vi.mock("../../../src/db/database.ts", async () => {
   const { createIsolatedTestDatabase } = await import("../../test-database.ts");
@@ -72,19 +73,7 @@ async function seedUsers() {
 }
 
 async function login(email: string): Promise<string> {
-  const res = await app.inject({
-    method: "POST",
-    url: "/api/v1/auth/login",
-    payload: { email, password: TEST_PASSWORD },
-  });
-  expect(res.statusCode).toBe(200);
-  const header = res.headers["set-cookie"];
-  const cookie = (Array.isArray(header) ? header : [header])
-    .filter((v): v is string => typeof v === "string")
-    .map((v) => v.split(";")[0])
-    .join("; ");
-  expect(cookie).not.toBe("");
-  return cookie;
+  return loginAndGetCookie(app, email, TEST_PASSWORD);
 }
 
 beforeAll(async () => {

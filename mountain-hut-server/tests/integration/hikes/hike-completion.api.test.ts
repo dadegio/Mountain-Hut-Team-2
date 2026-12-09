@@ -12,6 +12,7 @@ import argon2 from "argon2";
 import { eq } from "drizzle-orm";
 import { hikesTable, usersTable } from "../../../src/db/schema.ts";
 import { resetTestDatabase } from "../../test-database.ts";
+import { loginAndGetCookie } from "../helpers/auth.ts";
 
 vi.mock("../../../src/db/database.ts", async () => {
   const { createIsolatedTestDatabase } = await import(
@@ -54,16 +55,7 @@ function request(
 }
 
 async function login(email: string): Promise<string> {
-  const res = await request("POST", "/api/v1/auth/login", "", {
-    email,
-    password: PASSWORD,
-  });
-  expect(res.statusCode).toBe(200);
-  return [res.headers["set-cookie"]]
-    .flat()
-    .filter((value): value is string => typeof value === "string")
-    .map((value) => value.split(";")[0])
-    .join("; ");
+  return loginAndGetCookie(app, email, PASSWORD);
 }
 
 async function insertHike(

@@ -7,6 +7,8 @@ import {
   timeSlotTable, tablesTable, tableAvailabilityTable,
 } from "../../../src/db/schema.ts";
 import { resetTestDatabase } from "../../test-database.ts";
+import { loginAndGetCookie } from "../helpers/auth.ts";
+import { romeDate } from "../helpers/date.ts";
 
 // Exercise the real PATCH HTTP route and service against an isolated SQLite DB.
 // Never touch local.db or the development seed database.
@@ -26,15 +28,6 @@ const { SmtpEmailSender } = await import("../../../src/notifications/sender.ts")
 const mail = vi.spyOn(SmtpEmailSender.prototype, "send").mockResolvedValue(undefined);
 const { buildApp } = await import("../../../src/server.ts");
 const app = buildApp({ logger: false });
-
-function romeDate(daysFromToday: number): string {
-  const date = new Date(Date.now() + daysFromToday * 24 * 60 * 60 * 1000);
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit",
-  }).formatToParts(date);
-  const part = (type: string) => parts.find((item) => item.type === type)!.value;
-  return `${part("year")}-${part("month")}-${part("day")}`;
-}
 
 const TEST_PASSWORD = "mh46-test-password";
 let passwordHash = "";
@@ -75,18 +68,7 @@ const emails: Record<number, string> = {
 };
 
 async function sessionCookie(userId: number): Promise<string> {
-  const login = await app.inject({
-    method: "POST", url: "/api/v1/auth/login",
-    payload: { email: emails[userId], password: TEST_PASSWORD },
-  });
-  expect(login.statusCode).toBe(200);
-  const header = login.headers["set-cookie"];
-  const cookie = (Array.isArray(header) ? header : [header])
-    .filter((value): value is string => typeof value === "string")
-    .map((value) => value.split(";")[0])
-    .join("; ");
-  expect(cookie).not.toBe("");
-  return cookie;
+  return loginAndGetCookie(app, emails[userId], TEST_PASSWORD);
 }
 
 async function postBooking(

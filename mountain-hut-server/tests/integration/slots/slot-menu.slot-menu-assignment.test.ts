@@ -17,6 +17,7 @@ import {
   timeSlotTable,
 } from "#src/db/schema";
 import { resetTestDatabase } from "../../test-database.ts";
+import { loginAndGetCookie } from "../helpers/auth.ts";
 import { todayString } from "#src/slots/slot-rules";
 
 /**
@@ -83,18 +84,7 @@ async function insertUser(email: string, type: string) {
 }
 
 async function login(email: string): Promise<string> {
-  const res = await app.inject({
-    method: "POST",
-    url: "/api/v1/auth/login",
-    payload: { email, password: TEST_PASSWORD },
-  });
-  expect(res.statusCode).toBe(200);
-  const setCookie = res.headers["set-cookie"];
-  return [setCookie]
-    .flat()
-    .filter((v): v is string => typeof v === "string")
-    .map((v) => v.split(";")[0])
-    .join("; ");
+  return loginAndGetCookie(app, email, TEST_PASSWORD);
 }
 
 let employeeCookie = "";

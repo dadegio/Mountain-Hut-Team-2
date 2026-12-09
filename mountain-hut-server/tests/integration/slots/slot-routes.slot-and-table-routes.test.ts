@@ -19,6 +19,7 @@ import {
   timeSlotMenuTable,
 } from "#src/db/schema";
 import { resetTestDatabase } from "../../test-database.ts";
+import { loginAndGetCookie } from "../helpers/auth.ts";
 
 /**
  * HTTP integration tests for the table and slot API (MH-34).
@@ -81,18 +82,7 @@ async function insertUser(email: string, type: string) {
 
 // The session cookie to send in order to act as this user
 async function login(email: string): Promise<string> {
-  const res = await app.inject({
-    method: "POST",
-    url: "/api/v1/auth/login",
-    payload: { email, password: TEST_PASSWORD },
-  });
-  expect(res.statusCode).toBe(200);
-  const setCookie = res.headers["set-cookie"];
-  return [setCookie]
-    .flat()
-    .filter((value) => typeof value === "string")
-    .map((value) => value.split(";")[0])
-    .join("; ");
+  return loginAndGetCookie(app, email, TEST_PASSWORD);
 }
 
 let employeeCookie = "";

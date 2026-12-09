@@ -20,6 +20,7 @@ import {
   reservationAllergensTable,
 } from "../../../src/db/schema.ts";
 import { resetTestDatabase } from "../../test-database.ts";
+import { romeDate } from "../helpers/date.ts";
 
 /**
  * Real HTTP integration tests for MH-18.
@@ -48,20 +49,6 @@ const { __integrationTestClient: client, __integrationTestCleanup: cleanup } =
   };
 const { buildApp } = await import("../../../src/server.ts");
 const app = buildApp({ logger: false });
-
-/** Use dates relative to today so that tests don't expire over time. */
-function romeDate(daysFromToday: number): string {
-  const reference = new Date(Date.now() + daysFromToday * 24 * 60 * 60 * 1000);
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Europe/Rome",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(reference);
-  const value = (type: string) =>
-    parts.find((part) => part.type === type)!.value;
-  return `${value("year")}-${value("month")}-${value("day")}`;
-}
 
 let passwordHash = "";
 const TEST_PASSWORD = "test-password-for-booking";

@@ -16,6 +16,7 @@ import {
   passwordResetTokensTable,
 } from "../../../src/db/schema.ts";
 import { resetTestDatabase } from "../../test-database.ts";
+import { loginAndGetCookie } from "../helpers/auth.ts";
 import { emailSender } from "../../../src/notifications/sender.ts";
 
 vi.mock("../../../src/db/database.ts", async () => {
@@ -68,19 +69,7 @@ async function seedUsers() {
 }
 
 async function login(email: string): Promise<string> {
-  const res = await app.inject({
-    method: "POST",
-    url: "/api/v1/auth/login",
-    payload: { email, password: TEST_PASSWORD },
-  });
-  expect(res.statusCode).toBe(200);
-  const header = res.headers["set-cookie"];
-  const cookie = (Array.isArray(header) ? header : [header])
-    .filter((v): v is string => typeof v === "string")
-    .map((v) => v.split(";")[0])
-    .join("; ");
-  expect(cookie).not.toBe("");
-  return cookie;
+  return loginAndGetCookie(app, email, TEST_PASSWORD);
 }
 
 beforeAll(async () => {

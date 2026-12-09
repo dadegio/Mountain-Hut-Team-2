@@ -20,6 +20,8 @@ import {
   usersTable,
 } from "../../../src/db/schema.ts";
 import { resetTestDatabase } from "../../test-database.ts";
+import { loginAndGetCookie } from "../helpers/auth.ts";
+import { romeDate } from "../helpers/date.ts";
 
 // Exercise real DELETE /api/v1/bookings/:bookingId endpoint against isolated SQLite database.
 vi.mock("../../../src/db/database.ts", async () => {
@@ -42,19 +44,6 @@ const { SmtpEmailSender } = await import("../../../src/notifications/sender.ts")
 const mail = vi.spyOn(SmtpEmailSender.prototype, "send").mockResolvedValue(undefined);
 const { buildApp } = await import("../../../src/server.ts");
 const app = buildApp({ logger: false });
-
-function romeDate(daysFromToday: number): string {
-  const date = new Date(Date.now() + daysFromToday * 24 * 60 * 60 * 1000);
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Europe/Rome",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(date);
-  const part = (type: string) =>
-    parts.find((item) => item.type === type)!.value;
-  return `${part("year")}-${part("month")}-${part("day")}`;
-}
 
 const TEST_PASSWORD = "test-password-cancel-106";
 let passwordHash = "";
@@ -126,16 +115,7 @@ const emails: Record<number, string> = {
 };
 
 async function loginAs(userId: number): Promise<string> {
-  const res = await app.inject({
-    method: "POST",
-    url: "/api/v1/auth/login",
-    payload: { email: emails[userId], password: TEST_PASSWORD },
-  });
-  expect(res.statusCode).toBe(200);
-  const cookieHeader = res.headers["set-cookie"];
-  return Array.isArray(cookieHeader)
-    ? cookieHeader[0]
-    : (cookieHeader as string);
+  return loginAndGetCookie(app, emails[userId], TEST_PASSWORD);
 }
 
 async function deleteBooking(bookingId: number | string, cookie?: string) {
