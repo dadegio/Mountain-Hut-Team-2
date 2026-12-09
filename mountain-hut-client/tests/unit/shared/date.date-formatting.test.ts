@@ -1,10 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   formatDay,
+  isEvening,
   normalizeTime,
   openPicker,
+  parseDate,
   shiftDate,
   slotHasStarted,
+  startOfWeek,
   toDateString,
   todayString,
 } from '../../../src/shared/utils/date.ts'
@@ -75,6 +78,52 @@ describe('shiftDate', () => {
     expect(shiftDate('2026-03-29', 1)).toBe('2026-03-30')
     expect(shiftDate('2026-10-24', 1)).toBe('2026-10-25')
     expect(shiftDate('2026-10-25', 1)).toBe('2026-10-26')
+  })
+})
+
+describe('parseDate', () => {
+  it('gives local midnight of the day, not UTC', () => {
+    const d = parseDate('2026-12-09')
+    expect([d.getFullYear(), d.getMonth(), d.getDate(), d.getHours()]).toEqual([2026, 11, 9, 0])
+  })
+
+  it('gives an invalid date for an empty field', () => {
+    expect(Number.isNaN(parseDate('').getTime())).toBe(true)
+  })
+})
+
+describe('shiftDate with an invalid day', () => {
+  it('returns an empty string instead of NaN-NaN-NaN', () => {
+    expect(shiftDate('', 7)).toBe('')
+    expect(shiftDate('not a date', 1)).toBe('')
+  })
+})
+
+describe('startOfWeek', () => {
+  it.each([
+    ['a Monday', '2026-12-07', '2026-12-07'],
+    ['a Wednesday', '2026-12-09', '2026-12-07'],
+    ['a Sunday, which closes the week', '2026-12-13', '2026-12-07'],
+    ['a day whose Monday is in the previous month', '2026-12-02', '2026-11-30'],
+    ['a day whose Monday is in the previous year', '2027-01-01', '2026-12-28'],
+  ])('starts on Monday for %s', (_, date, monday) => {
+    expect(startOfWeek(date)).toBe(monday)
+  })
+
+  it('returns an empty string for an invalid day', () => {
+    expect(startOfWeek('')).toBe('')
+  })
+})
+
+describe('isEvening', () => {
+  it.each([
+    ['08:00', false],
+    ['12:30', false],
+    ['15:59', false],
+    ['16:00', true],
+    ['19:30', true],
+  ])('%s is evening: %s', (from, expected) => {
+    expect(isEvening(from)).toBe(expected)
   })
 })
 

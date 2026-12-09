@@ -6,9 +6,7 @@ import AuthShell from '../../shared/components/AuthShell.tsx'
 import AuthField from '../components/AuthField.tsx'
 import Icon from '../../shared/components/Icon.tsx'
 import LogoutConfirmDialog from '../../shared/components/LogoutConfirmDialog.tsx'
-
-const primaryButton =
-  'w-full inline-flex items-center justify-center gap-2 px-7 py-3 text-base font-semibold text-white bg-green-600 hover:bg-green-500 active:bg-green-700 rounded-xl shadow-lg transition-all hover:shadow-xl active:scale-[0.99] disabled:opacity-50 cursor-pointer'
+import { onDarkLink, largePrimaryButton } from '../../shared/styles.ts'
 
 // where each role lands after login
 function homeFor(type: string): string {
@@ -54,7 +52,7 @@ export default function LoginPage() {
     return (
       <AuthShell badge="Mountain Hut" title={`Welcome back, ${user.name}`} subtitle="You're already logged in.">
         <div className="space-y-4">
-          <Link to={homeFor(user.type)} className={primaryButton}>
+          <Link to={homeFor(user.type)} className={largePrimaryButton}>
             <Icon name={user.type === 'HIKER' ? 'calendar' : user.type === 'TEMPORARY' ? 'user' : 'tables'} className="w-5 h-5" />
             {user.type === 'HIKER' ? 'Book a table' : user.type === 'TEMPORARY' ? 'Go to Home' : 'Open dashboard'}
           </Link>
@@ -86,7 +84,7 @@ export default function LoginPage() {
       footer={
         <>
           No account yet?{' '}
-          <Link to="/register" className="font-semibold text-white underline hover:text-green-200">
+          <Link to="/register" className={onDarkLink}>
             Create one
           </Link>
         </>
@@ -138,7 +136,7 @@ export default function LoginPage() {
           </div>
         )}
 
-        <button type="submit" disabled={submitting} className={primaryButton}>
+        <button type="submit" disabled={submitting} className={largePrimaryButton}>
           <Icon name="login" className="w-5 h-5" />
           {submitting ? 'Logging in…' : 'Log in'}
         </button>

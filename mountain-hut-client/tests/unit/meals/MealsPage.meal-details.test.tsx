@@ -5,8 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import MealsPage from "../../../src/meals/pages/MealsPage.tsx";
 import { getMeals } from "../../../src/meals/api/meals-api.ts";
 import { getAllergens } from "../../../src/booking/api/allergens-api.ts";
-import { todayString } from "../../../src/shared/utils/date.ts";
-import { addDays } from "../../../src/meals/utils/meal-rules.ts";
+import { shiftDate, todayString } from "../../../src/shared/utils/date.ts";
 import type { MealTime } from "../../../src/meals/types/meal.ts";
 
 vi.mock("../../../src/meals/api/meals-api.ts", () => ({ getMeals: vi.fn() }));
@@ -107,7 +106,7 @@ describe("MealsPage (MH-134)", () => {
 
     await user.click(screen.getByRole("button", { name: "Tomorrow" }));
 
-    expect(getMeals).toHaveBeenLastCalledWith(addDays(todayString(), 1));
+    expect(getMeals).toHaveBeenLastCalledWith(shiftDate(todayString(), 1));
     expect(screen.getByRole("button", { name: "Tomorrow" })).toHaveAttribute("aria-pressed", "true");
     expect(await lunch()).toBeInTheDocument();
   });

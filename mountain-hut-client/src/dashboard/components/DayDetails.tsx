@@ -1,18 +1,16 @@
 import { Link } from "react-router";
 import Icon from "../../shared/components/Icon.tsx";
 import OccupancyBar from "../../shared/components/OccupancyBar.tsx";
-import { formatDay } from "../../shared/utils/date.ts";
+import { formatDay, isEvening } from "../../shared/utils/date.ts";
 import type { DataState, OccupancySlot } from "../types/occupancy.ts";
 import { STATUS_STYLE, occupancyOf } from "../utils/occupancy.ts";
+import Spinner from "../../shared/components/Spinner.tsx";
 
 interface DayDetailsProps {
   date: string;
   slots: OccupancySlot[];
   state: DataState;
 }
-
-// Afternoon slots and later get a moon, earlier ones a sun (same as Manage slots)
-const isEvening = (from: string) => Number(from.slice(0, 2)) >= 16;
 
 // Every slot of the selected day, with booked and available seats per slot and per table
 export default function DayDetails({ date, slots, state }: DayDetailsProps) {
@@ -33,7 +31,7 @@ export default function DayDetails({ date, slots, state }: DayDetailsProps) {
 
       {state === "loading" ? (
         <div className="flex items-center gap-3 py-6 text-stone-500">
-          <span className="w-5 h-5 rounded-full border-2 border-green-600 border-t-transparent animate-spin" aria-hidden="true" />
+          <Spinner />
           <p>Loading…</p>
         </div>
       ) : state === "error" ? (

@@ -20,36 +20,12 @@ import {
   MAX_PARTY_SIZE,
   type BookingResult,
 } from "../types/booking.ts";
-
-const primaryButton =
-  "w-full inline-flex items-center justify-center gap-2 px-7 py-3 text-base font-semibold text-white bg-green-600 hover:bg-green-500 active:bg-green-700 rounded-xl shadow-lg transition-all hover:shadow-xl active:scale-[0.99] disabled:opacity-50 cursor-pointer";
+import Notice from "../../shared/components/Notice.tsx";
+import { largePrimaryButton } from "../../shared/styles.ts";
+import { isEvening, formatDay, parseDate, toDateString, todayString } from "../../shared/utils/date.ts";
 
 const secondaryButton =
   "w-full inline-flex items-center justify-center gap-2 px-7 py-3 text-base font-semibold text-stone-700 bg-white hover:bg-stone-50 border border-stone-300 rounded-xl transition-colors cursor-pointer";
-
-// Date -> "YYYY-MM-DD" in local time
-function toDateString(d: Date): string {
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const dd = String(d.getDate()).padStart(2, "0");
-  return `${d.getFullYear()}-${mm}-${dd}`;
-}
-
-// "YYYY-MM-DD" -> Date at local midnight (new Date("YYYY-MM-DD") would use UTC)
-function fromDateString(s: string): Date {
-  const [y, m, d] = s.split("-").map(Number);
-  return new Date(y, m - 1, d);
-}
-
-const today = () => toDateString(new Date());
-
-function formatLongDate(s: string): string {
-  return fromDateString(s).toLocaleDateString("en-GB", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-}
 
 function formatAllocation(allocation: Allocation[]): string {
   if (allocation.length === 1) {
@@ -117,9 +93,6 @@ function SectionLabel({
   );
 }
 
-// Decorative only: afternoon slots and later get a moon, earlier ones a sun
-const isEvening = (from: string) => Number(from.slice(0, 2)) >= 16;
-
 const emptyBox =
   "flex flex-col items-center gap-2 rounded-xl border-2 border-dashed border-stone-300 bg-stone-50/60 px-4 py-8 text-center text-base text-stone-500";
 
@@ -129,7 +102,7 @@ export default function BookingPage() {
   const [date, setDate] = useState<string>(() => {
     const draft = loadBookingDraft();
     if (draft?.date) {
-      if (draft.date >= today()) {
+      if (draft.date >= todayString()) {
         return draft.date;
       }
       clearBookingDraft();
@@ -149,7 +122,7 @@ export default function BookingPage() {
   });
   const [slotId, setSlotId] = useState<string>(() => {
     const draft = loadBookingDraft();
-    if (draft?.date && draft.date >= today() && draft.slotId) {
+    if (draft?.date && draft.date >= todayString() && draft.slotId) {
       return draft.slotId;
     }
     return "";
@@ -246,7 +219,7 @@ export default function BookingPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
 
-    if (!date || date < today())
+    if (!date || date < todayString())
       return setFormError("Please choose today or a future date.");
     if (!validParty)
       return setFormError(
@@ -311,7 +284,7 @@ export default function BookingPage() {
                 Date
               </dt>
               <dd className="font-medium text-stone-900 text-right">
-                {formatLongDate(date)}
+                {formatDay(date)}
               </dd>
             </div>
             {slot && (
@@ -371,7 +344,7 @@ export default function BookingPage() {
           </dl>
 
           <div className="space-y-3">
-            <Link to="/my-bookings" className={primaryButton}>
+            <Link to="/my-bookings" className={largePrimaryButton}>
               <Icon name="book" className="w-5 h-5" />
               My bookings
             </Link>
@@ -408,7 +381,7 @@ export default function BookingPage() {
           <div className="booking-calendar flex justify-center rounded-2xl border border-stone-200 bg-stone-50/60 p-3">
             <DayPicker
               mode="single"
-              selected={date ? fromDateString(date) : undefined}
+              selected={date ? parseDate(date) : undefined}
               onSelect={handleDateChange}
               disabled={{ before: new Date() }}
               weekStartsOn={1}
@@ -485,7 +458,7 @@ export default function BookingPage() {
                 key={date}
                 className="text-lg font-medium text-stone-800 mb-3 animate-fade-up"
               >
-                {formatLongDate(date)}
+                {formatDay(date)}
               </p>
             )}
 
@@ -511,13 +484,9 @@ export default function BookingPage() {
             )}
 
             {slotsError && (
-              <div
-                role="alert"
-                className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
-              >
-                <Icon name="warning" className="w-5 h-5" />
+              <Notice>
                 Could not load slots: {slotsError}
-              </div>
+              </Notice>
             )}
 
             {date &&
@@ -590,7 +559,7 @@ export default function BookingPage() {
                 />
                 <div className="space-y-0.5">
                   <p>
-                    {formatLongDate(date)} · {selectedSlot.from}–
+                    {formatDay(date)} · {selectedSlot.from}–
                     {selectedSlot.to} · {partySize}{" "}
                     {partySize === 1 ? "person" : "people"}
                   </p>
@@ -606,13 +575,9 @@ export default function BookingPage() {
             )}
 
             {formError && (
-              <div
-                role="alert"
-                className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
-              >
-                <Icon name="warning" className="w-5 h-5" />
+              <Notice>
                 {formError}
-              </div>
+              </Notice>
             )}
 
             {/* guests can browse availability but must log in to book */}
@@ -642,7 +607,7 @@ export default function BookingPage() {
               <button
                 type="submit"
                 disabled={submitting || authLoading}
-                className={primaryButton}
+                className={largePrimaryButton}
               >
                 {submitting ? "Booking…" : "Book"}
               </button>
