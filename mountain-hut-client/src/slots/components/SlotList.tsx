@@ -2,13 +2,11 @@ import Icon from "../../shared/components/Icon.tsx";
 import OccupancyBar from "../../shared/components/OccupancyBar.tsx";
 import type { TimeSlot } from "../types/slot.ts";
 import { slotOccupancy, tableBooked } from "../utils/occupancy.ts";
+import { isEvening } from "../../shared/utils/date.ts";
 
 interface SlotListProps {
   slots: TimeSlot[];
 }
-
-// Decorative only: afternoon slots and later get a moon, earlier ones a sun
-const isEvening = (from: string) => Number(from.slice(0, 2)) >= 16;
 
 export default function SlotList({ slots }: SlotListProps) {
   if (slots.length === 0) {

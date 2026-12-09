@@ -8,10 +8,11 @@ import CopyWeekForm from "../components/CopyWeekForm.tsx";
 import DayBar from "../../shared/components/DayBar.tsx";
 import PageHeader from "../../shared/components/PageHeader.tsx";
 import SectionTitle from "../../shared/components/SectionTitle.tsx";
-import Icon from "../../shared/components/Icon.tsx";
 import { sectionCard as card } from "../../shared/styles.ts";
 import { todayString } from "../../shared/utils/date.ts";
 import type { Table, TimeSlot } from "../types/slot.ts";
+import Notice from "../../shared/components/Notice.tsx";
+import Spinner from "../../shared/components/Spinner.tsx";
 
 interface SlotsResult {
   date: string;
@@ -116,14 +117,13 @@ export default function EmployeeSlotsPage() {
           <SectionTitle icon="clock" title="Slots of the day" hint="Opening times hikers can choose from" />
           {loadingSlots ? (
             <div className="flex items-center gap-3 py-6 text-stone-500">
-              <span className="w-5 h-5 rounded-full border-2 border-green-600 border-t-transparent animate-spin" aria-hidden="true" />
+              <Spinner />
               <p>Loading…</p>
             </div>
           ) : slotsResult.error ? (
-            <p className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-red-700">
-              <Icon name="warning" className="w-6 h-6" />
+            <Notice size="lg">
               <span>Error: {slotsResult.error}</span>
-            </p>
+            </Notice>
           ) : (
             <SlotList slots={slotsResult.slots} />
           )}
@@ -133,10 +133,9 @@ export default function EmployeeSlotsPage() {
           <section className={`${card} space-y-5`} style={{ animationDelay: "80ms" }}>
             <SectionTitle icon="plus" title="New slot" hint="Pick a time, the tables and the menus" />
             {tablesError ? (
-              <p className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-red-700">
-                <Icon name="warning" className="w-6 h-6" />
+              <Notice size="lg">
                 <span>Error: {tablesError}</span>
-              </p>
+              </Notice>
             ) : (
               <CreateSlotForm
                 // A new day starts with an empty form
@@ -154,10 +153,9 @@ export default function EmployeeSlotsPage() {
             <SectionTitle icon="repeat" title="Copy weekly schedule" />
             <CopyWeekForm key={date} selectedDate={date} onCopied={handleWeekCopied} />
             {copyNotice && (
-              <p role="status" className="flex items-center gap-2 rounded-xl border border-green-200 bg-green-50 p-4 text-green-800 animate-pop-in">
-                <Icon name="check" className="w-5 h-5" />
+              <Notice tone="success" size="lg" className="animate-pop-in">
                 {copyNotice}
-              </p>
+              </Notice>
             )}
           </section>
 

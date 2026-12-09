@@ -2,14 +2,13 @@ import DayBar from "../../shared/components/DayBar.tsx";
 import Step from "../../shared/components/Step.tsx";
 import Icon from "../../shared/components/Icon.tsx";
 import { inputBase } from "../../shared/styles.ts";
-import { slotHasStarted } from "../../shared/utils/date.ts";
+import { slotHasStarted, isEvening } from "../../shared/utils/date.ts";
 import type { LoadedAvailability } from "../hooks/useAvailability.ts";
 import type { SlotAvailability } from "../types/availability.ts";
 import { MAX_PARTY_SIZE } from "../types/booking.ts";
 import { people, seats } from "../../shared/utils/formatting.ts";
-
-// Decorative only: afternoon slots and later get a moon, earlier ones a sun
-const isEvening = (from: string) => Number(from.slice(0, 2)) >= 16;
+import Notice from "../../shared/components/Notice.tsx";
+import Spinner from "../../shared/components/Spinner.tsx";
 
 interface SlotStepProps {
   date: string;
@@ -60,27 +59,22 @@ export default function SlotStep({
       </label>
 
       {!validParty && (
-        <p className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-800">
-          <Icon name="warning" className="w-5 h-5" />
+        <Notice tone="warning">
           Enter a number of people from 1 to {MAX_PARTY_SIZE}
-        </p>
+        </Notice>
       )}
 
       {validParty && !current && (
         <div className="flex items-center gap-3 py-2 text-stone-500">
-          <span
-            className="w-5 h-5 rounded-full border-2 border-green-600 border-t-transparent animate-spin"
-            aria-hidden="true"
-          />
+          <Spinner />
           <p>Loading…</p>
         </div>
       )}
 
       {current?.error && (
-        <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
-          <Icon name="warning" className="w-5 h-5" />
+        <Notice>
           <p>Error: {current.error}</p>
-        </div>
+        </Notice>
       )}
 
       {current && !current.error && slots.length === 0 && (
@@ -140,10 +134,9 @@ export default function SlotStep({
       )}
 
       {slots.length > 0 && !slots.some(bookable) && (
-        <p className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-800">
-          <Icon name="warning" className="w-5 h-5" />
+        <Notice tone="warning">
           No room for {people(party)} on this day: try another day
-        </p>
+        </Notice>
       )}
     </Step>
   );

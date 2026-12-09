@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import AuthShell from "../../shared/components/AuthShell.tsx";
 import Icon from "../../shared/components/Icon.tsx";
-import { todayString } from "../../shared/utils/date.ts";
+import { todayString, isEvening } from "../../shared/utils/date.ts";
 import { getAllergens } from "../../booking/api/allergens-api.ts";
 import type { Allergen } from "../../booking/types/booking.ts";
 import { getMeals } from "../api/meals-api.ts";
@@ -18,6 +18,7 @@ import {
   sortBySuitability,
   weekdayShort,
 } from "../utils/meal-rules.ts";
+import Notice from "../../shared/components/Notice.tsx";
 
 const DAYS_SHOWN = 7;
 const STAGGER_MS = 80;
@@ -29,9 +30,6 @@ interface LoadedMeals {
   meals: MealTime[];
   error: string | null;
 }
-
-// Decorative only: afternoon meals and later get a moon, earlier ones a sun
-const isEvening = (from: string) => Number(from.slice(0, 2)) >= 16;
 
 function EmptyPlate() {
   return (
@@ -212,13 +210,9 @@ export default function MealsPage() {
         )}
 
         {current?.error && (
-          <div
-            role="alert"
-            className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
-          >
-            <Icon name="warning" className="w-5 h-5" />
+          <Notice>
             Could not load the meals: {current.error}
-          </div>
+          </Notice>
         )}
 
         {current && !current.error && current.meals.length === 0 && (

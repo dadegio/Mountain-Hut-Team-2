@@ -11,15 +11,24 @@ export function todayString(): string {
   return toDateString(new Date());
 }
 
-function parseDate(date: string): Date {
+// "YYYY-MM-DD" -> Date at local midnight (new Date("YYYY-MM-DD") would use UTC)
+export function parseDate(date: string): Date {
   const [year, month, day] = date.split("-").map(Number);
   return new Date(year, month - 1, day);
 }
 
+// "" when date is not a valid day
 export function shiftDate(date: string, days: number): string {
   const d = parseDate(date);
+  if (Number.isNaN(d.getTime())) return "";
   d.setDate(d.getDate() + days);
   return toDateString(d);
+}
+
+// Monday of the week of date (weeks start on Monday); "" for an invalid date
+export function startOfWeek(date: string): string {
+  const weekday = parseDate(date).getDay(); // 0 = Sunday
+  return shiftDate(date, -((weekday + 6) % 7));
 }
 
 // "long": "Monday 2 November 2026", "short": "Mon 2 Nov"
@@ -30,6 +39,11 @@ export function formatDay(date: string, style: "long" | "short" = "long"): strin
       ? { weekday: "long", day: "numeric", month: "long", year: "numeric" }
       : { weekday: "short", day: "numeric", month: "short" },
   );
+}
+
+// Slots starting from 16:00 get the moon icon, the others the sun
+export function isEvening(from: string): boolean {
+  return Number(from.slice(0, 2)) >= 16;
 }
 
 // True once the start time of the slot has passed. UX hint only, the backend decides

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import type { Dish, Menu } from "../types/menu.ts";
 import Icon from "../../shared/components/Icon.tsx";
 import { inputBase, primaryButton } from "../../shared/styles.ts";
+import Notice from "../../shared/components/Notice.tsx";
 
 const MIN_COURSES = 6;
 const MAX_COURSES = 12;
@@ -133,10 +134,9 @@ export default function MenuEditor({ menu, dishes, onSave, onNewDish }: MenuEdit
         </button>
       </div>
       {error && (
-        <p role="alert" className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
-          <Icon name="warning" className="w-5 h-5" />
+        <Notice>
           {error}
-        </p>
+        </Notice>
       )}
     </form>
   );

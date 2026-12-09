@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import Icon, { type IconName } from "../../shared/components/Icon.tsx";
 import OccupancyBar from "../../shared/components/OccupancyBar.tsx";
+import Notice from "../../shared/components/Notice.tsx";
 import PageHeader from "../../shared/components/PageHeader.tsx";
 import SectionTitle from "../../shared/components/SectionTitle.tsx";
 import { sectionCard as card } from "../../shared/styles.ts";
@@ -198,8 +199,7 @@ export default function EmployeeDashboardPage() {
           </div>
 
           {error && (
-            <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-red-700">
-              <Icon name="warning" className="w-6 h-6" />
+            <Notice size="lg" className="flex-wrap">
               <span>Could not load the slots: {error}</span>
               <button
                 type="button"
@@ -211,7 +211,7 @@ export default function EmployeeDashboardPage() {
               >
                 Try again
               </button>
-            </div>
+            </Notice>
           )}
 
           {view === "month" ? (
