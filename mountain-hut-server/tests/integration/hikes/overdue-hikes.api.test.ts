@@ -8,7 +8,6 @@ import {
   it,
   vi,
 } from "vitest";
-import type { Client } from "@libsql/client";
 import argon2 from "argon2";
 import { asc, eq } from "drizzle-orm";
 import {
@@ -19,26 +18,14 @@ import {
 } from "#src/db/schema";
 import { resetTestDatabase } from "../../test-database.ts";
 import { loginAndGetCookie } from "../helpers/auth.ts";
+import { getMockedDatabase } from "../helpers/db.ts";
 
 vi.mock("#src/db/database", async () => {
-  const { createIsolatedTestDatabase } = await import("../../test-database.ts");
-  const { db, client, cleanup } = createIsolatedTestDatabase();
-  return {
-    db,
-    __overdueIntClient: client,
-    __overdueIntCleanup: cleanup,
-  };
+  const { createMockDatabaseModule } = await import("../helpers/db.ts");
+  return createMockDatabaseModule();
 });
 
-const {
-  db: testDb,
-  __overdueIntClient: client,
-  __overdueIntCleanup: cleanup,
-} = (await import("#src/db/database")) as unknown as {
-  db: (typeof import("#src/db/database"))["db"];
-  __overdueIntClient: Client;
-  __overdueIntCleanup: () => void;
-};
+const { db: testDb, client, cleanup } = await getMockedDatabase();
 const { emailSender } = await import("#src/notifications/sender");
 const { createOverdueScheduler } = await import("#src/hikes/overdue-scheduler");
 const { buildApp } = await import("#src/server");

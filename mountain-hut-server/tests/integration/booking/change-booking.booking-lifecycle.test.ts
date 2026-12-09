@@ -7,7 +7,6 @@ import {
   it,
   vi,
 } from "vitest";
-import type { Client } from "@libsql/client";
 import argon2 from "argon2";
 import { asc, eq } from "drizzle-orm";
 import {
@@ -20,23 +19,14 @@ import {
 import { resetTestDatabase } from "../../test-database.ts";
 import { loginAndGetCookie } from "../helpers/auth.ts";
 import { romeDate } from "../helpers/date.ts";
+import { getMockedDatabase } from "../helpers/db.ts";
 
 vi.mock("#src/db/database", async () => {
-  const { createIsolatedTestDatabase } = await import("../../test-database.ts");
-  const { db, client, cleanup } = createIsolatedTestDatabase();
-  return {
-    db,
-    __integrationTestClient: client,
-    __integrationTestCleanup: cleanup,
-  };
+  const { createMockDatabaseModule } = await import("../helpers/db.ts");
+  return createMockDatabaseModule();
 });
 
-const { db: testDb } = await import("#src/db/database");
-const { __integrationTestClient: client, __integrationTestCleanup: cleanup } =
-  (await import("#src/db/database")) as unknown as {
-    __integrationTestClient: Client;
-    __integrationTestCleanup: () => void;
-  };
+const { db: testDb, client, cleanup } = await getMockedDatabase();
 const { buildApp } = await import("#src/server");
 const app = buildApp({ logger: false });
 

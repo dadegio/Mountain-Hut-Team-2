@@ -7,7 +7,6 @@ import {
   it,
   vi,
 } from "vitest";
-import type { Client } from "@libsql/client";
 import argon2 from "argon2";
 import { asc } from "drizzle-orm";
 import {
@@ -21,6 +20,7 @@ import {
 } from "#src/db/schema";
 import { resetTestDatabase } from "../../test-database.ts";
 import { romeDate } from "../helpers/date.ts";
+import { getMockedDatabase } from "../helpers/db.ts";
 
 /**
  * Real HTTP integration tests for MH-18.
@@ -30,23 +30,13 @@ import { romeDate } from "../helpers/date.ts";
  * local.db, the seed database, and development reservations remain untouched.
  */
 vi.mock("#src/db/database", async () => {
-  const { createIsolatedTestDatabase } = await import("../../test-database.ts");
-  const { db, client, cleanup } = createIsolatedTestDatabase();
-  return {
-    db,
-    __integrationTestClient: client,
-    __integrationTestCleanup: cleanup,
-  };
+  const { createMockDatabaseModule } = await import("../helpers/db.ts");
+  return createMockDatabaseModule();
 });
 
 // Imports are intentionally AFTER vi.mock: buildApp -> routes -> booking service
 // must all use the same temporary SQLite database connection.
-const { db: testDb } = await import("#src/db/database");
-const { __integrationTestClient: client, __integrationTestCleanup: cleanup } =
-  (await import("#src/db/database")) as unknown as {
-    __integrationTestClient: Client;
-    __integrationTestCleanup: () => void;
-  };
+const { db: testDb, client, cleanup } = await getMockedDatabase();
 const { buildApp } = await import("#src/server");
 const app = buildApp({ logger: false });
 
