@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { emailField, nameField, phoneField, phoneFormat } from "../shared/fields.ts";
+import { emailField, nameField, phoneField, phoneFormat, normalizePhoneNumber, passwordField, accountProfileFields } from "../shared/fields.ts";
 
 //
 // QUERY
@@ -12,7 +12,7 @@ export const getUserQuerySchema = z.object({
   phoneNumber: z
     .string()
     .trim()
-    .transform((value) => value.replace(/[\s()-]/g, ""))
+    .transform(normalizePhoneNumber)
     .optional(),
 });
 
@@ -23,15 +23,11 @@ export type GetUserQuery = z.infer<typeof getUserQuerySchema>;
 //
 const contactFields = z.object({
   email: emailField,
-  name: nameField("Name"),
-  surname: nameField("Surname"),
-  phoneNumber: phoneField,
-  notes: z.string().optional(),
-  emergencyContact: phoneFormat.optional(),
+  ...accountProfileFields,
 });
 
 export const standardUserCreationSchema = contactFields.extend({
-  password: z.string().min(8, "Password must be at least 8 characters long"),
+  password: passwordField,
   type: z.enum(["HIKER", "EMPLOYEE", "WARDEN"]),
 });
 

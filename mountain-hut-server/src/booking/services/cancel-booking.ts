@@ -1,11 +1,10 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { requireOwnedPlacedBooking } from "./booking-guards.ts";
+import { getReservationAllergenNames } from "../repositories/booking-repository.ts";
+import { and, eq } from "drizzle-orm";
 import { db } from "../../db/database.ts";
 import {
-  allergensTable,
-  reservationAllergensTable,
   reservationsTable,
   timeSlotTable,
-  usersTable,
 } from "../../db/schema.ts";
 import { BookingError } from "./booking.ts";
 
@@ -41,41 +40,21 @@ export async function cancelBookingWithDetails(input: CancelBookingInput) {
   const { bookingId, userId } = input;
 
   return db.transaction(async (tx) => {
-    const [user] = await tx
-      .select()
-      .from(usersTable)
-      .where(eq(usersTable.id, userId))
-      .limit(1);
-    if (!user) throw new BookingError(404, "User not found");
-    if (user.type !== "HIKER") {
-      throw new BookingError(403, "Only hikers can cancel bookings");
-    }
+    const selected = await requireOwnedPlacedBooking(
+      tx, userId, bookingId, "cancel",
+    );
 
-    const [selected] = await tx
-      .select()
-      .from(reservationsTable)
-      .where(eq(reservationsTable.id, bookingId))
-      .limit(1);
-
-    // Do not disclose another hiker's booking or status.
-    if (!selected || selected.userId !== userId) {
-      throw new BookingError(404, "Booking not found");
-    }
-
-    if (selected.status !== "PLACED") {
-      throw new BookingError(409, "Only placed bookings may be canceled");
-    }
-
+    const bookingCondition = and(
+      eq(reservationsTable.userId, userId),
+      eq(reservationsTable.slotId, selected.slotId),
+      eq(reservationsTable.createdAt, selected.createdAt),
+      eq(reservationsTable.status, "PLACED"),
+    );
     const bookingRows = await tx
       .select()
       .from(reservationsTable)
       .where(
-        and(
-          eq(reservationsTable.userId, userId),
-          eq(reservationsTable.slotId, selected.slotId),
-          eq(reservationsTable.createdAt, selected.createdAt),
-          eq(reservationsTable.status, "PLACED"),
-        ),
+        bookingCondition,
       );
     const [slot] = await tx
       .select({
@@ -88,18 +67,7 @@ export async function cancelBookingWithDetails(input: CancelBookingInput) {
       .limit(1);
     if (!slot) throw new BookingError(404, "Time slot not found");
 
-    const allergenRows = await tx
-      .select({ name: allergensTable.name })
-      .from(reservationAllergensTable)
-      .innerJoin(
-        allergensTable,
-        eq(reservationAllergensTable.allergenId, allergensTable.id),
-      )
-      .where(inArray(
-        reservationAllergensTable.reservationId,
-        bookingRows.map((row) => row.id),
-      ));
-    const allergens = [...new Set(allergenRows.map((row) => row.name))];
+    const allergens = await getReservationAllergenNames(tx, bookingRows.map((row) => row.id));
 
     // A booking may span multiple rows across tables.
     // In list-bookings and change-booking, rows belonging to the same logical booking
@@ -108,12 +76,7 @@ export async function cancelBookingWithDetails(input: CancelBookingInput) {
       .update(reservationsTable)
       .set({ status: "CANCELED" })
       .where(
-        and(
-          eq(reservationsTable.userId, userId),
-          eq(reservationsTable.slotId, selected.slotId),
-          eq(reservationsTable.createdAt, selected.createdAt),
-          eq(reservationsTable.status, "PLACED"),
-        ),
+        bookingCondition,
       );
 
     return {

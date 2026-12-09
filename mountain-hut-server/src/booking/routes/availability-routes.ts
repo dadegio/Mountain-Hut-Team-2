@@ -1,3 +1,5 @@
+import { sendValidationError } from "#src/shared/errors";
+import { coercedPositiveIdField } from "#src/shared/fields";
 import type { FastifyInstance } from "fastify";
 import { StatusCodes } from "http-status-codes";
 import { z } from "zod";
@@ -20,8 +22,8 @@ const realDate = (value: string): boolean => {
 
 const querySchema = z.object({
   date: z.string().refine(realDate),
-  partySize: z.coerce.number().int().positive().max(1000).default(1),
-  slotId: z.coerce.number().int().positive().optional(),
+  partySize: coercedPositiveIdField.max(1000).default(1),
+  slotId: coercedPositiveIdField.optional(),
 });
 
 export async function availabilityRoutes(app: FastifyInstance) {
@@ -50,10 +52,7 @@ export async function availabilityRoutes(app: FastifyInstance) {
       const parsed = querySchema.safeParse(request.query);
 
       if (!parsed.success) {
-        return reply.status(StatusCodes.BAD_REQUEST).send({
-          error: "Invalid query parameters",
-          details: parsed.error.issues,
-        });
+        return sendValidationError(reply, "Invalid query parameters", parsed.error.issues);
       }
 
       const { date, partySize, slotId } = parsed.data;

@@ -1,3 +1,4 @@
+import { coercedPositiveIdField } from "#src/shared/fields";
 import z from "zod";
 
 import { phoneFormat } from "#src/shared/fields";
@@ -46,7 +47,7 @@ export type StaffHikeQuery = z.infer<typeof staffHikeQuerySchema>;
 
 // MH-22: path parameter of PATCH /hikes/:id/complete
 export const hikeParamsSchema = z.object({
-  id: z.coerce.number().int().positive(),
+  id: coercedPositiveIdField,
 });
 
 export const overdueNotificationSchema = z.object({

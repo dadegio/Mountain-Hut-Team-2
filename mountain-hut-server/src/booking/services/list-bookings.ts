@@ -1,3 +1,4 @@
+import { appendToGroup } from "#src/shared/collections";
 import { asc, desc, eq, inArray } from "drizzle-orm";
 import { db } from "../../db/database.ts";
 import {
@@ -40,9 +41,7 @@ export async function listBookingsForUser(userId: number) {
       .orderBy(asc(allergensTable.id));
 
     for (const a of allergenRows) {
-      const list = allergensByReservation.get(a.reservationId) ?? [];
-      list.push({ id: a.allergenId, name: a.name });
-      allergensByReservation.set(a.reservationId, list);
+      appendToGroup(allergensByReservation, a.reservationId, { id: a.allergenId, name: a.name });
     }
   }
 
