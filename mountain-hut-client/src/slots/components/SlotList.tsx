@@ -75,7 +75,7 @@ export default function SlotList({ slots }: SlotListProps) {
               </ul>
             )}
 
-            {/* Story MH-12: booked (red) and available (green) seats of the slot */}
+            {/* Story MH-12: booked and available seats of the slot */}
             <OccupancyBar {...slotOccupancy(slot)} showLabels size="sm" />
           </li>
         );
