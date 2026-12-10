@@ -15,6 +15,19 @@ function homeFor(type: string): string {
   return '/employee' // staff dashboard (MH-173)
 }
 
+// Pages only hikers can open, and the staff area. A "from" the role can not open would
+// end on the home, e.g. staff logging in from the "Log in" link of Book a table (MH-274)
+const HIKER_PAGES = ['/booking', '/my-bookings', '/hikes', '/my-hikes']
+const STAFF = ['EMPLOYEE', 'WARDEN']
+
+function landingFor(type: string, from: string | undefined): string {
+  if (!from) return homeFor(type)
+  const forbidden = STAFF.includes(type)
+    ? HIKER_PAGES.includes(from)
+    : from === '/employee' || from.startsWith('/employee/') || (type !== 'HIKER' && HIKER_PAGES.includes(from))
+  return forbidden ? homeFor(type) : from
+}
+
 export default function LoginPage() {
   const { user, login, logout } = useAuth()
   const navigate = useNavigate()
@@ -36,7 +49,7 @@ export default function LoginPage() {
     setSubmitting(true)
     try {
       const u = await login(email, password)
-      navigate(from ?? homeFor(u.type), { replace: true })
+      navigate(landingFor(u.type, from), { replace: true })
     } catch (err) {
       setError(
         err instanceof ApiError && err.status === 401

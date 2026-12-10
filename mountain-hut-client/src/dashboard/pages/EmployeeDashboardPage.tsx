@@ -7,6 +7,8 @@ import PageHeader from "../../shared/components/PageHeader.tsx";
 import SectionTitle from "../../shared/components/SectionTitle.tsx";
 import { sectionCard as card } from "../../shared/styles.ts";
 import { shiftDate, todayString } from "../../shared/utils/date.ts";
+import { useCalendarShortcuts } from "../../shared/hooks/useCalendarShortcuts.ts";
+import ShortcutsHint from "../../shared/components/ShortcutsHint.tsx";
 import { getOccupancy } from "../api/occupancy-api.ts";
 import DayDetails from "../components/DayDetails.tsx";
 import MonthCalendar from "../components/MonthCalendar.tsx";
@@ -98,6 +100,8 @@ export default function EmployeeDashboardPage() {
   }
 
   const unit = view === "month" ? "month" : "week";
+
+  useCalendarShortcuts({ onPrevious: () => move(-1), onNext: () => move(1), onToday: () => setSelected(today) });
 
   return (
     // Wider than the default layout column, like Manage slots: the calendar needs room
@@ -219,6 +223,7 @@ export default function EmployeeDashboardPage() {
           ) : (
             <WeekCalendar selected={selected} today={today} byDate={byDate} state={dataState} onSelect={setSelected} />
           )}
+          <ShortcutsHint unit={unit} />
         </section>
 
         <section className={`${card} space-y-4 lg:sticky lg:top-20`} style={{ animationDelay: "80ms" }} aria-label="Selected day">

@@ -12,6 +12,19 @@ interface DayDetailsProps {
   state: DataState;
 }
 
+// MH-274: Manage slots opens on the same day, also when the day already has slots
+function NewSlotLink({ date }: { date: string }) {
+  return (
+    <Link
+      to={`/employee/slots?date=${date}`}
+      className="inline-flex items-center gap-1.5 text-sm font-semibold text-green-700 underline hover:text-green-800"
+    >
+      <Icon name="plus" className="w-4 h-4" />
+      Create a new slot for this day
+    </Link>
+  );
+}
+
 // Every slot of the selected day, with booked and available seats per slot and per table
 export default function DayDetails({ date, slots, state }: DayDetailsProps) {
   const day = occupancyOf(slots);
@@ -45,9 +58,7 @@ export default function DayDetails({ date, slots, state }: DayDetailsProps) {
         <div className="flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-stone-300 bg-stone-50 px-6 py-8 text-center text-stone-500">
           <Icon name="calendar" className="w-6 h-6 text-stone-400" />
           <p>No slots on this day</p>
-          <Link to="/employee/slots" className="text-sm font-semibold text-green-700 underline">
-            Create one in Manage slots
-          </Link>
+          <NewSlotLink date={date} />
         </div>
       ) : (
         <>
@@ -97,6 +108,7 @@ export default function DayDetails({ date, slots, state }: DayDetailsProps) {
               );
             })}
           </ul>
+          <NewSlotLink date={date} />
         </>
       )}
     </div>

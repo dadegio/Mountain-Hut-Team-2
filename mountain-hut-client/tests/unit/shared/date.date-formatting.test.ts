@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   formatDay,
+  isDateString,
   isEvening,
   normalizeTime,
   openPicker,
@@ -96,6 +97,17 @@ describe('shiftDate with an invalid day', () => {
   it('returns an empty string instead of NaN-NaN-NaN', () => {
     expect(shiftDate('', 7)).toBe('')
     expect(shiftDate('not a date', 1)).toBe('')
+  })
+})
+
+// MH-274: a ?date= typed in the URL
+describe('isDateString', () => {
+  it.each(['2026-12-10', '2028-02-29'])('accepts the real day %s', (date) => {
+    expect(isDateString(date)).toBe(true)
+  })
+
+  it.each(['2026-02-30', '2026-13-01', '2026-1-5', 'tomorrow', '', null])('refuses %j', (date) => {
+    expect(isDateString(date)).toBe(false)
   })
 })
 

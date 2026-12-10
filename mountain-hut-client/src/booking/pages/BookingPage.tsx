@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { DayPicker } from "react-day-picker";
 import "react-day-picker/style.css";
 import { getAvailability } from "../api/availability-api.ts";
@@ -22,7 +22,7 @@ import {
 } from "../types/booking.ts";
 import Notice from "../../shared/components/Notice.tsx";
 import { largePrimaryButton } from "../../shared/styles.ts";
-import { isEvening, formatDay, parseDate, toDateString, todayString } from "../../shared/utils/date.ts";
+import { isEvening, formatDay, isDateString, parseDate, toDateString, todayString } from "../../shared/utils/date.ts";
 
 const secondaryButton =
   "w-full inline-flex items-center justify-center gap-2 px-7 py-3 text-base font-semibold text-stone-700 bg-white hover:bg-stone-50 border border-stone-300 rounded-xl transition-colors cursor-pointer";
@@ -96,10 +96,22 @@ function SectionLabel({
 const emptyBox =
   "flex flex-col items-center gap-2 rounded-xl border-2 border-dashed border-stone-300 bg-stone-50/60 px-4 py-8 text-center text-base text-stone-500";
 
+// MH-274: the meals page opens this page on a meal time (?date=YYYY-MM-DD&slot=<id>)
+function requestedMeal(params: URLSearchParams): { date: string; slotId: string } | null {
+  const date = params.get("date");
+  if (!isDateString(date) || date < todayString()) return null;
+  const slot = params.get("slot") ?? "";
+  return { date, slotId: /^\d+$/.test(slot) ? slot : "" };
+}
+
 export default function BookingPage() {
   const { user, loading: authLoading } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  // Read once: afterwards the draft remembers the choice
+  const [requested] = useState(() => requestedMeal(searchParams));
 
   const [date, setDate] = useState<string>(() => {
+    if (requested) return requested.date;
     const draft = loadBookingDraft();
     if (draft?.date) {
       if (draft.date >= todayString()) {
@@ -121,6 +133,7 @@ export default function BookingPage() {
     return 2;
   });
   const [slotId, setSlotId] = useState<string>(() => {
+    if (requested) return requested.slotId;
     const draft = loadBookingDraft();
     if (draft?.date && draft.date >= todayString() && draft.slotId) {
       return draft.slotId;
@@ -143,6 +156,13 @@ export default function BookingPage() {
 
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<BookingResult | null>(null);
+
+  // The link from the meals page is used once: a reload must not undo a later choice
+  useEffect(() => {
+    if (searchParams.has("date") || searchParams.has("slot")) {
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   // MH-96: persist search/selection details in localStorage so users retain their research across login/register
   useEffect(() => {
@@ -382,6 +402,8 @@ export default function BookingPage() {
             <DayPicker
               mode="single"
               selected={date ? parseDate(date) : undefined}
+              // opens on the month of a restored or requested day, not always on this month
+              defaultMonth={date ? parseDate(date) : undefined}
               onSelect={handleDateChange}
               disabled={{ before: new Date() }}
               weekStartsOn={1}
