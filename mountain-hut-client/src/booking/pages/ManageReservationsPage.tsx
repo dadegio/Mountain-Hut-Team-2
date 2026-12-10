@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router";
 import { getStaffBookings } from "../api/bookings-api.ts";
 import NewReservationForm from "../components/NewReservationForm.tsx";
 import StaffReservationList from "../components/StaffReservationList.tsx";
@@ -20,7 +19,6 @@ const emptyLine =
 // MH-249: staff see the reservations of the coming days, search them,
 // and create new ones with the existing flow
 export default function ManageReservationsPage() {
-  const [searchParams] = useSearchParams();
   // Fixed when the page opens, so the range does not move while staff work
   const [from] = useState(todayString);
   const to = shiftDate(from, RANGE_DAYS);
@@ -30,8 +28,7 @@ export default function ManageReservationsPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
   const [query, setQuery] = useState("");
-  // ?new=1 (the dashboard shortcut) opens the creation flow straight away
-  const [creating, setCreating] = useState(searchParams.get("new") === "1");
+  const [creating, setCreating] = useState(false);
 
   useEffect(() => {
     let active = true;

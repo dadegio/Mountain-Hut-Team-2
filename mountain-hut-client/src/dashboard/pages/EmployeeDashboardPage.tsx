@@ -20,7 +20,7 @@ import { STATUS_STYLE, occupancyOf, slotsByDate } from "../utils/occupancy.ts";
 const SHORTCUTS: { to: string; label: string; hint: string; icon: IconName }[] = [
   { to: "/employee/slots", label: "Manage slots", hint: "Opening times and tables", icon: "calendar" },
   { to: "/employee/menus", label: "Manage menus", hint: "Dishes and allergens", icon: "book" },
-  { to: "/employee/reservations", label: "New reservation", hint: "Book a table for a hiker", icon: "plus" },
+  { to: "/employee/reservations", label: "Manage reservations", hint: "See, search and create reservations", icon: "tables" },
 ];
 
 const LEGEND: OccupancyStatus[] = ["no-slots", "no-bookings", "partly-booked", "full"];
