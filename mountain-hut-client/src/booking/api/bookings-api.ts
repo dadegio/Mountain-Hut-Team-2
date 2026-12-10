@@ -7,6 +7,7 @@ import type {
   CreateBookingRequest,
   CreateStaffBookingRequest,
   MyBooking,
+  StaffBooking,
 } from "../types/booking.ts";
 
 // optional extras for a booking (MH-05)
@@ -40,6 +41,13 @@ export function createStaffBooking(body: CreateStaffBookingRequest) {
     method: "POST",
     body: JSON.stringify(body),
   });
+}
+
+// GET /api/v1/bookings/staff: all reservations between two dates, both included,
+// sorted by date and slot time (staff only)
+export function getStaffBookings(from: string, to: string) {
+  const params = new URLSearchParams({ from, to });
+  return apiFetch<StaffBooking[]>(`/bookings/staff?${params}`);
 }
 
 // GET /api/v1/bookings/mine: the logged-in hiker's bookings

@@ -62,6 +62,27 @@ export interface MyBooking {
   reservations: Reservation[];
 }
 
+// --- GET /api/v1/bookings/staff?from=&to=  ---
+
+export interface StaffBooking {
+  bookingId: number;
+  status: "PLACED" | "CANCELED" | "FULFILLED";
+  partySize: number;
+  description: string | null;
+  allergens: Allergen[]; // [] if none
+  date: string; // "YYYY-MM-DD"
+  slot: { id: number; from: string; to: string }; // "HH:MM"
+  hiker: {
+    id: number;
+    name: string;
+    // null for walk-in hikers created with just a name
+    surname: string | null;
+    phoneNumber: string | null;
+    email: string | null;
+  };
+  tables: { id: number; code: string; seats: number }[]; // [] when canceled
+}
+
 // --- PATCH /api/v1/bookings/:id (MH-39) ---
 
 // send only what changes, at least one field
