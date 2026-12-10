@@ -172,31 +172,37 @@ VITE_MAIL_SERVICE_URL=http://localhost:8025
 ## End-to-end testing (MH-276)
 
 Install dependencies in both packages and install the Chromium browser before
-running `npm run test:e2e` on macOS or Linux. No manually started backend is
-required. The runner uses two Playwright shards by default, with one worker,
-a fresh temporary SQLite database, and independent backend and Vite ports per
-shard. The normal local database is never seeded or modified. A test-only seed
-makes the first overdue alert due at startup, and SMTP is restricted to localhost
-(port 1025); Mailpit is optional for browser tests, not a replacement for the
-separate SMTP delivery integration tests.
+running `npm run test:e2e` on macOS, Linux or Windows. No manually started backend
+is required. The runner uses four Playwright shards by default on macOS,
+two on Linux and one on Windows, with one worker, a fresh temporary SQLite database, and
+independent backend and Vite ports per shard. The normal local database is never
+seeded or modified. A test-only seed makes the first overdue alert due at startup,
+and SMTP is restricted to localhost (port 1025); Mailpit is optional for browser
+tests, not a replacement for the separate SMTP delivery integration tests.
 
 ```bash
-# Compare elapsed times with identical isolated setup
+# Compare elapsed times with identical isolated setup (macOS/Linux)
 E2E_SHARDS=1 npm run test:e2e
 E2E_SHARDS=2 npm run test:e2e
 
 # Run one file only (one shard unless explicitly configured)
 npm run test:e2e -- overdue-hikers.e2e.test.ts
 
+# A grep filter retains the platform's default shard count
+npm run test:e2e -- --grep booking
+
 # Legacy workflow for a manually started backend and database
 npm run test:e2e:external
 ```
 
-The runner cleans up child processes and temporary databases after each run.
-Failure diagnostics are saved in `test-results/server-logs`, with Playwright
-results and CI HTML reports separated by shard. `E2E_SHARDS` accepts 1–4;
-only increase it after benchmarking available CPU and memory. Keep one worker
-per database because the existing scenarios mutate shared state within a shard.
+On Windows PowerShell, use `$env:E2E_SHARDS = '2'` before running the npm
+command to override the default. Remove it with `Remove-Item Env:E2E_SHARDS`.
+The runner owns both backend and Vite processes and cleans up temporary databases
+after each run. Local output is prefixed by shard. Failure diagnostics (backend
+and Vite logs) are saved in `test-results/server-logs`, cleared at the beginning
+of each run. Playwright results and CI HTML reports are separated by shard.
+`E2E_SHARDS` accepts 1–4; only increase it after benchmarking available CPU and
+memory. Keep one worker per database because scenarios mutate shared state.
 
 ---
 

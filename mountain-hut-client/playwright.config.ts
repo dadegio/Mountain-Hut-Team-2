@@ -21,10 +21,13 @@ export default defineConfig({
     trace: 'on-first-retry',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-  webServer: {
-    command: isolated ? `npm run dev -- --host 127.0.0.1 --port ${port} --strictPort` : 'npm run dev',
-    url: baseURL,
-    reuseExistingServer: !isCI && !isolated,
-    timeout: 120_000,
-  },
+  // The isolated runner owns Vite so it can also stop it on interruption.
+  ...(isolated ? {} : {
+    webServer: {
+      command: 'npm run dev',
+      url: baseURL,
+      reuseExistingServer: !isCI,
+      timeout: 120_000,
+    },
+  }),
 })

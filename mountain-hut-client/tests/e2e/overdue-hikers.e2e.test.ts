@@ -2,11 +2,10 @@ import { test, expect, type APIRequestContext, type Browser, type Page } from '@
 
 // MH-122: E2E tests of story MH-24 (identify overdue hikers).
 //
-// They use the two overdue hikes of the backend seed (see the server README):
-// Mario Rossi and Giulia Verdi were expected back 2 hours before the seed, minus
-// one minute, so the scheduler (MH-202) saves their first alerts about one minute
-// after the server starts. The API cannot create such hikes: a departure must be
-// in the future.
+// They use the two overdue hikes of the backend seed (see the server README).
+// The isolated E2E seed makes the first alerts due at startup (MH-202).
+// The normal seed used by the legacy workflow still has a one-minute delay.
+// The API cannot create such hikes: a departure must be in the future.
 //
 // The tests change that shared state (alerts read, a safe arrival), so they run
 // in order and are not retried: a retry would start from the changed state.
@@ -88,7 +87,7 @@ test.describe('MH-24: staff are alerted about overdue hikers', () => {
       const fresh = Object.values(SEEDED).every((seeded) =>
         hikes.some((hike) => hike.destination === seeded.destination && hike.completedAt === null),
       )
-      if (!process.env.CI) test.skip(!fresh, 'Needs a freshly seeded database: npm run db:init && npm run db:seed')
+      if (!process.env.CI && !process.env.E2E_SHARD_ID) test.skip(!fresh, 'Needs a freshly seeded database: npm run db:init && npm run db:seed')
       expect(fresh, 'the seeded overdue hikes must still be on the mountain').toBe(true)
     } finally {
       await staff.dispose()
@@ -99,8 +98,9 @@ test.describe('MH-24: staff are alerted about overdue hikers', () => {
     playwright,
     baseURL,
   }) => {
-    // The scheduler needs about one minute after the server starts
-    test.setTimeout(4 * 60 * 1000)
+    // The isolated seed is due immediately; retain the legacy seed allowance.
+    const isolated = !!process.env.E2E_SHARD_ID
+    test.setTimeout(isolated ? 45_000 : 4 * 60 * 1000)
     const guest = await playwright.request.newContext({ baseURL })
     const hiker = await playwright.request.newContext({ baseURL })
     const staff = await playwright.request.newContext({ baseURL })
@@ -112,8 +112,8 @@ test.describe('MH-24: staff are alerted about overdue hikers', () => {
       await apiLogIn(staff, EMPLOYEE)
       await expect
         .poll(async () => seededAlerts(await unreadAlerts(staff)).length, {
-          timeout: 3 * 60 * 1000,
-          intervals: [5000],
+          timeout: isolated ? 30_000 : 3 * 60 * 1000,
+          intervals: isolated ? [250, 500, 1000] : [5000],
         })
         .toBe(2)
       alerts = seededAlerts(await unreadAlerts(staff))
