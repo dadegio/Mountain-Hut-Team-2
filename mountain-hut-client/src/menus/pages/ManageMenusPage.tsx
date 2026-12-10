@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createDish, createMenu, getDishes, getMenus, isMenuMockMode } from "../api/menus-api.ts";
 import DishForm from "../components/DishForm.tsx";
 import MenuEditor from "../components/MenuEditor.tsx";
@@ -20,6 +20,9 @@ export default function ManageMenusPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [showDishForm, setShowDishForm] = useState(false);
+  // Bumped by every "Define new dish" click, also when the form is already open
+  const [dishFormRequest, setDishFormRequest] = useState(0);
+  const dishFormRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -35,6 +38,15 @@ export default function ManageMenusPage() {
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [reload]);
+
+  // MH-274: the form opens below the editor, out of sight: bring it into view and start on its first field
+  useEffect(() => {
+    const box = dishFormRef.current;
+    if (dishFormRequest === 0 || !box) return;
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    box.scrollIntoView?.({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+    box.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
+  }, [dishFormRequest]);
 
   const selectedMenu = menus.find((menu) => menu.id === selectedId) ?? null;
   const templates = menus.filter((menu) => menu.type === "TEMPLATE");
@@ -152,11 +164,18 @@ export default function ManageMenusPage() {
                 menu={selectedMenu}
                 dishes={dishes}
                 onSave={saveMenu}
-                onNewDish={() => { setShowDishForm(true); setNotice(null); }}
+                onNewDish={() => {
+                  setShowDishForm(true);
+                  setNotice(null);
+                  setDishFormRequest((count) => count + 1);
+                }}
               />
             </section>
             {showDishForm && (
-              <DishForm onCreate={saveDish} onClose={() => setShowDishForm(false)} />
+              // scroll-mt: not hidden under the fixed navbar
+              <div ref={dishFormRef} className="scroll-mt-20">
+                <DishForm onCreate={saveDish} onClose={() => setShowDishForm(false)} />
+              </div>
             )}
           </div>
         </div>

@@ -246,3 +246,32 @@ test.describe('MH-136 — view meal details (real API and browser)', () => {
     await expect(page.getByRole('region', { name: /^Meal \d{2}:\d{2}/ })).toHaveCount(0)
   })
 })
+
+// MH-274: a hiker picks a suitable menu, then books that meal time in one click
+test.describe('MH-274 — from a meal time to Book a table', () => {
+  test('Book this meal opens Book a table on that day, with that slot chosen', async ({ page }) => {
+    const date = unusedDay()
+    const menuName = `MH274 Book ${randomUUID().slice(0, 8)}`
+
+    await signInEmployee(page)
+    const patate = await getDish(page, 'Patate al Forno con Rosmarino')
+    const menuId = await createMenu(page, menuName, [patate.id])
+    const tables = (await (await page.request.get('/api/v1/tables')).json()) as { id: number; code: string }[]
+    const t3 = tables.find((table) => table.code === 'T3')
+    expect(t3, 'seed table T3 must exist').toBeDefined()
+    const slot = await page.request.post('/api/v1/slots', {
+      data: { date, from: '19:00', to: '21:00', tableIds: [t3!.id], menuIds: [menuId] },
+    })
+    expect(slot.status(), await slot.text()).toBe(201)
+
+    await openAsGuest(page)
+    await selectDay(page, date)
+    const dinner = page.getByRole('region', { name: 'Meal 19:00–21:00' })
+    await expect(dinner.getByRole('article', { name: menuName })).toBeVisible()
+    await dinner.getByRole('link', { name: 'Book a table for 19:00–21:00' }).click()
+
+    await expect(page).toHaveURL(/\/booking$/)
+    const chosen = page.getByRole('group', { name: 'Time slot' }).getByRole('button', { name: /19:00–21:00/ })
+    await expect(chosen).toHaveAttribute('aria-pressed', 'true')
+  })
+})

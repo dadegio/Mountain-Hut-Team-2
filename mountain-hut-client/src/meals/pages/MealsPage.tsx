@@ -1,4 +1,8 @@
 import { useEffect, useState, type CSSProperties } from "react";
+import { Link } from "react-router";
+import { useAuth } from "../../auth/hooks/useAuth.ts";
+import { isBookingClosed } from "../../booking/rules/booking-rules.ts";
+import { primaryButton } from "../../shared/styles.ts";
 import AuthShell from "../../shared/components/AuthShell.tsx";
 import Icon from "../../shared/components/Icon.tsx";
 import { todayString, isEvening } from "../../shared/utils/date.ts";
@@ -63,7 +67,27 @@ function SuitSummary({ suiting, total }: { suiting: number; total: number }) {
 
 const delay = (i: number): CSSProperties => ({ animationDelay: `${i * STAGGER_MS}ms` });
 
+// MH-274: from a meal time straight to Book a table, on that day and slot
+function BookMealLink({ meal }: { meal: MealTime }) {
+  if (isBookingClosed(meal.date, meal.from)) {
+    return <p className="text-sm text-stone-500">Online booking closed</p>;
+  }
+  return (
+    <Link
+      to={`/booking?${new URLSearchParams({ date: meal.date, slot: String(meal.slotId) })}`}
+      aria-label={`Book a table for ${meal.from}–${meal.to}`}
+      className={`${primaryButton} px-4 py-2 text-sm`}
+    >
+      <Icon name="calendar" className="w-4 h-4" />
+      Book this meal
+    </Link>
+  );
+}
+
 export default function MealsPage() {
+  const { user } = useAuth();
+  // Staff can open this page but can not book
+  const canBook = user === null || user.type === "HIKER";
   const [date, setDate] = useState(todayString);
   const [dateError, setDateError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState<LoadedMeals | null>(null);
@@ -252,6 +276,11 @@ export default function MealsPage() {
                         ` · ${meal.menus.length} ${meal.menus.length === 1 ? "menu" : "menus"}`}
                     </p>
                   </div>
+                  {canBook && (
+                    <div className="ml-auto">
+                      <BookMealLink meal={meal} />
+                    </div>
+                  )}
                 </div>
 
                 {meal.menus.length > 0 && avoid.length > 0 && (

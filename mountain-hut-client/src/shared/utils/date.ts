@@ -17,6 +17,12 @@ export function parseDate(date: string): Date {
   return new Date(year, month - 1, day);
 }
 
+// True for a real "YYYY-MM-DD" day: "2026-02-30" or "tomorrow" are not (e.g. a ?date= typed in the URL)
+export function isDateString(value: string | null): value is string {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  return toDateString(parseDate(value)) === value;
+}
+
 // "" when date is not a valid day
 export function shiftDate(date: string, days: number): string {
   const d = parseDate(date);

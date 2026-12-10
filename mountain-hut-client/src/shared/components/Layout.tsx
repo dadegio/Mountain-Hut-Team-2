@@ -1,21 +1,46 @@
+import { useEffect, useRef, type MouseEvent } from "react";
 import { Outlet, useLocation } from "react-router";
 import Navbar from "./Navbar";
 import { BrandIcon } from "./Logo.tsx";
 import OverdueAlertsProvider from "../../hikes/alerts/OverdueAlertsProvider.tsx";
 import OverdueAlertBanner from "../../hikes/alerts/OverdueAlertBanner.tsx";
+import { pageTitle } from "../utils/page-title.ts";
 
 export default function Layout() {
   const location = useLocation();
   const isHome = location.pathname === "/";
+  const mainRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    document.title = pageTitle(location.pathname);
+  }, [location.pathname]);
+
+  // Keyboard users can jump over the navbar. Focusing <main> keeps "#main" out of the URL
+  function skipToContent(e: MouseEvent<HTMLAnchorElement>) {
+    e.preventDefault();
+    mainRef.current?.focus();
+  }
 
   return (
     // MH-205: overdue hiker alerts on every page, for staff only
     <OverdueAlertsProvider>
     <div className="min-h-screen flex flex-col bg-stone-50 text-stone-800 pt-14 overflow-x-clip">
+      <a
+        href="#main"
+        onClick={skipToContent}
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-60 focus:rounded-lg focus:bg-green-700 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg focus:outline-hidden focus:ring-2 focus:ring-white"
+      >
+        Skip to main content
+      </a>
       <Navbar />
       <OverdueAlertBanner />
 
-      <main className={`flex-1 w-full ${isHome ? "" : "max-w-5xl mx-auto px-4 py-8"}`}>
+      <main
+        id="main"
+        ref={mainRef}
+        tabIndex={-1}
+        className={`flex-1 w-full focus:outline-hidden ${isHome ? "" : "max-w-5xl mx-auto px-4 py-8 flex flex-col"}`}
+      >
         <Outlet />
       </main>
 

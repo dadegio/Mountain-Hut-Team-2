@@ -257,6 +257,10 @@ test.describe("as an employee", () => {
     ],
     ["email", (h: Hiker) => h.email],
     ["phone", (h: Hiker) => h.phone],
+    // MH-274: while typing, without the whole name
+    ["the start of name and surname", (h: Hiker) => `${h.name.slice(0, 8).toLowerCase()} ${h.surname.slice(0, 9)}`],
+    ["the start of the email", (h: Hiker) => h.email.slice(0, 18)],
+    ["the last digits of the phone", (h: Hiker) => h.phone.slice(-8)],
   ] as const) {
     test(`finds a hiker by ${label}`, async ({ page, request }) => {
       const hiker = await registerHiker(request);

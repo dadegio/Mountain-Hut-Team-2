@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
 import { getSlots, getTables } from "../api/slots-api.ts";
 import { getSlotMenus, type SlotMenu } from "../api/slot-menus-api.ts";
 import AddTableForm from "../components/AddTableForm.tsx";
@@ -9,7 +10,9 @@ import DayBar from "../../shared/components/DayBar.tsx";
 import PageHeader from "../../shared/components/PageHeader.tsx";
 import SectionTitle from "../../shared/components/SectionTitle.tsx";
 import { sectionCard as card } from "../../shared/styles.ts";
-import { todayString } from "../../shared/utils/date.ts";
+import { isDateString, shiftDate, todayString } from "../../shared/utils/date.ts";
+import { useCalendarShortcuts } from "../../shared/hooks/useCalendarShortcuts.ts";
+import ShortcutsHint from "../../shared/components/ShortcutsHint.tsx";
 import type { Table, TimeSlot } from "../types/slot.ts";
 import Notice from "../../shared/components/Notice.tsx";
 import Spinner from "../../shared/components/Spinner.tsx";
@@ -23,7 +26,12 @@ interface SlotsResult {
 const byStartTime = (a: TimeSlot, b: TimeSlot) => a.from.localeCompare(b.from);
 
 export default function EmployeeSlotsPage() {
-  const [date, setDate] = useState(todayString());
+  // The dashboard opens this page on the day it shows (?date=YYYY-MM-DD), MH-274
+  const [searchParams] = useSearchParams();
+  const [date, setDate] = useState(() => {
+    const requested = searchParams.get("date");
+    return isDateString(requested) ? requested : todayString();
+  });
   const [tables, setTables] = useState<Table[]>([]);
   const [tablesError, setTablesError] = useState<string | null>(null);
   const [menus, setMenus] = useState<SlotMenu[]>([]);
@@ -83,6 +91,12 @@ export default function EmployeeSlotsPage() {
 
   const loadingSlots = slotsResult?.date !== date;
 
+  useCalendarShortcuts({
+    onPrevious: () => setDate((current) => shiftDate(current, -1)),
+    onNext: () => setDate((current) => shiftDate(current, 1)),
+    onToday: () => setDate(todayString()),
+  });
+
   function handleSlotCreated(slot: TimeSlot) {
     setSlotsResult((current) =>
       current && current.date === slot.date
@@ -108,8 +122,9 @@ export default function EmployeeSlotsPage() {
         subtitle="Hikers can only book the slots defined here."
       />
 
-      <div className={card}>
+      <div className={`${card} space-y-3`}>
         <DayBar date={date} onChange={setDate} />
+        <ShortcutsHint unit="day" />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[2fr_3fr] items-start">

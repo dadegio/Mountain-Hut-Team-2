@@ -78,7 +78,7 @@ export default function HikerSearch({ onSelect }: HikerSearchProps) {
         </Notice>
       )}
       {current && !current.error && current.hikers.length === 0 && (
-        <p className={emptyNote}>No hiker found: enter the whole name, phone or email</p>
+        <p className={emptyNote}>No hiker found: check the spelling, or create a new account</p>
       )}
 
       {current && current.hikers.length > 0 && (

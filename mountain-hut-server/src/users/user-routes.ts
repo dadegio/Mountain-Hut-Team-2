@@ -29,7 +29,9 @@ export const userRoutes: FastifyPluginAsync = async (server) => {
         tags: ["Users"],
         summary: "Search users",
         description:
-          "Roles: `EMPLOYEE`, `WARDEN`. Searches users by name/surname, email, or phone number.",
+          "Roles: `EMPLOYEE`, `WARDEN`. Searches users by name/surname, email, or phone number (whole values). " +
+          "With `q`, searches while typing: every word must start the name, surname or email (case-insensitive), " +
+          "or the digits must be part of the phone number. At most 20 users, sorted by surname and name.",
         querystring: getUserQuerySchema,
         response: {
           [StatusCodes.OK]: z.array(userResponseSchema),
@@ -40,10 +42,12 @@ export const userRoutes: FastifyPluginAsync = async (server) => {
       },
     },
     async (request, reply) => {
-      const { email, name, surname, phoneNumber } = request.query;
+      const { q, email, name, surname, phoneNumber } = request.query;
 
       let users: User[] | null = null;
-      if (name || surname) {
+      if (q) {
+        users = await UserRepository.searchUsers(q);
+      } else if (name || surname) {
         users = await UserRepository.getUsersByName(name, surname);
       } else if (email) {
         const user = await UserRepository.getUserByEmail(email);

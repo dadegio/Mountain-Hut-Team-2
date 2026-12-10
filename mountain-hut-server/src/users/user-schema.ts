@@ -6,6 +6,8 @@ import { emailField, nameField, phoneField, phoneFormat, normalizePhoneNumber, p
 //
 // Searches use the same normalization as stored values, so they always match
 export const getUserQuerySchema = z.object({
+  // MH-274: free text, matched against the start of name, surname and email, or digits of the phone
+  q: z.string().trim().min(2).max(100).optional(),
   email: z.string().trim().toLowerCase().optional(),
   name: z.string().trim().optional(),
   surname: z.string().trim().optional(),

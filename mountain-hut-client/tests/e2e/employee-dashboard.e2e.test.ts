@@ -210,15 +210,29 @@ test.describe('Staff dashboard: occupancy calendar', () => {
     await expect(page).toHaveURL(/\/employee\/reservations$/)
   })
 
-  test('a day without slots says so and links to Manage slots', async ({ page }) => {
+  test('a day without slots says so and links to Manage slots on that day', async ({ page }) => {
     const day = await freeDay(page.request)
 
     await openDay(page, day)
 
     await expect(dayButton(page, day.date)).toHaveAccessibleName(/: No slots$/)
     await expect(dayDetails(page).getByText('No slots on this day')).toBeVisible()
-    await dayDetails(page).getByRole('link', { name: 'Create one in Manage slots' }).click()
-    await expect(page).toHaveURL(/\/employee\/slots$/)
+    await dayDetails(page).getByRole('link', { name: 'Create a new slot for this day' }).click()
+    await expect(page).toHaveURL(new RegExp(`/employee/slots\\?date=${day.date}$`))
+    await expect(page.getByLabel('Day', { exact: true })).toHaveValue(day.date)
+  })
+
+  // MH-274
+  test('a day with slots also links to Manage slots on that day', async ({ page }) => {
+    const day = await freeDay(page.request)
+    const tables = await seedTables(page.request, ['T3'])
+    await createSlot(page.request, day.date, '12:00', '14:00', tables.map((t) => t.id))
+
+    await openDay(page, day)
+
+    await dayDetails(page).getByRole('link', { name: 'Create a new slot for this day' }).click()
+    await expect(page).toHaveURL(new RegExp(`/employee/slots\\?date=${day.date}$`))
+    await expect(page.getByLabel('Day', { exact: true })).toHaveValue(day.date)
   })
 
   test('a slot without bookings shows all seats free', async ({ page }) => {

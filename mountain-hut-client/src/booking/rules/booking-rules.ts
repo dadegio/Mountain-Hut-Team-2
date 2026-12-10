@@ -1,4 +1,4 @@
-import type { MyBooking } from "../types/booking.ts";
+import { BOOKING_DEADLINE_MS, type MyBooking } from "../types/booking.ts";
 
 export const CHANGE_WINDOW_MS = 48 * 60 * 60 * 1000;
 
@@ -87,4 +87,8 @@ export function changeBlockReason(b: MyBooking, now = Date.now()): ChangeBlockRe
   if (b.status !== "PLACED") return "not-placed";
   if (!isSlotChangeAllowed(b.date, b.from, now)) return "window-expired";
   return null;
+}
+// MH-274: online bookings close 2 hours before the slot starts. UX hint only: the backend enforces it
+export function isBookingClosed(date: string, from: string, now = Date.now()): boolean {
+  return !(slotStartMs(date, from) - now >= BOOKING_DEADLINE_MS);
 }
