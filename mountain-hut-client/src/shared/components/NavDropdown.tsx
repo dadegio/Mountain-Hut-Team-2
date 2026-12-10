@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation } from "react-router";
 
 type NavDropdownProps = {
@@ -6,7 +6,7 @@ type NavDropdownProps = {
   button: (isOpen: boolean) => ReactNode;
   buttonClassName: string;
   menuClassName: string;
-  children: ReactNode;
+  children: (close: () => void) => ReactNode;
 };
 
 export default function NavDropdown({ label, button, buttonClassName, menuClassName, children }: NavDropdownProps) {
@@ -43,11 +43,7 @@ export default function NavDropdown({ label, button, buttonClassName, menuClassN
     };
   }, [isOpen]);
 
-  function handleMenuClick(event: ReactMouseEvent<HTMLDivElement>) {
-    if ((event.target as Element).closest('[role="menuitem"]')) {
-      setIsOpen(false);
-    }
-  }
+  const close = () => setIsOpen(false);
 
   return (
     <div className="relative" ref={containerRef}>
@@ -64,8 +60,8 @@ export default function NavDropdown({ label, button, buttonClassName, menuClassN
       </button>
 
       {isOpen && (
-        <div role="menu" aria-orientation="vertical" aria-label={label} onClick={handleMenuClick} className={menuClassName}>
-          {children}
+        <div role="menu" aria-orientation="vertical" aria-label={label} className={menuClassName}>
+          {children(close)}
         </div>
       )}
     </div>

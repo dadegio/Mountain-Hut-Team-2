@@ -69,7 +69,7 @@ export function createdAtMs(createdAt: string): number {
 
 // Use the hut's local timezone, regardless of the browser location.
 export function slotStartMs(date: string, from: string): number {
-  try { return hutSlotStartMs(date, from); } catch { return NaN; }
+  try { return hutSlotStartMs(date, from); } catch { return Number.NaN; }
 }
 
 export function isSlotChangeAllowed(date: string, from: string, now = Date.now()): boolean {
