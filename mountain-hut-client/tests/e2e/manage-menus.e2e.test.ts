@@ -73,7 +73,8 @@ test.describe('MH-10: Define menus — access control', () => {
   test('a staff member sees Manage menus in navbar and can navigate to it', async ({ page }) => {
     await openAsEmployee(page)
 
-    const menuLink = page.getByRole('link', { name: 'Manage menus' })
+    await page.getByRole('button', { name: 'Manage', exact: true }).click()
+    const menuLink = page.getByRole('menu', { name: 'Manage' }).getByRole('menuitem', { name: 'Manage menus', exact: true })
     await expect(menuLink).toBeVisible()
     await menuLink.click()
 

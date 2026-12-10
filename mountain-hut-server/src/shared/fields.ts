@@ -19,4 +19,17 @@ export const nameField = (label: string) =>
 export const phoneFormat = z.string().trim().regex(PHONE_PATTERN, "Invalid phone number");
 
 /** Account phone numbers: stored without spaces, dashes or brackets, so duplicates and searches always match */
-export const phoneField = phoneFormat.transform((value) => value.replace(/[\s()-]/g, ""));
+export const normalizePhoneNumber = (value: string) => value.replace(/[\s()-]/g, "");
+export const phoneField = phoneFormat.transform(normalizePhoneNumber);
+
+export const passwordField = z.string().min(8, "Password must be at least 8 characters long");
+export const positiveIdField = z.number().int().positive();
+export const coercedPositiveIdField = z.coerce.number().int().positive();
+export const bookingPartySizeField = z.number().int().positive().max(1000);
+export const accountProfileFields = {
+  name: nameField("Name"),
+  surname: nameField("Surname"),
+  phoneNumber: phoneField,
+  notes: z.string().optional(),
+  emergencyContact: phoneFormat.optional(),
+};

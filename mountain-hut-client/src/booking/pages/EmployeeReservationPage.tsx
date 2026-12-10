@@ -28,6 +28,7 @@ import {
 import HikerStep from "../components/HikerStep.tsx";
 import { MAX_PARTY_SIZE } from "../types/booking.ts";
 import { people } from "../../shared/utils/formatting.ts";
+import Notice from "../../shared/components/Notice.tsx";
 
 // The backend's message for a hiker that could not be created
 function creationError(err: unknown): string {
@@ -281,13 +282,9 @@ export default function EmployeeReservationPage() {
           )}
 
           {error && (
-            <div
-              role="alert"
-              className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
-            >
-              <Icon name="warning" className="w-5 h-5" />
+            <Notice>
               <p>{error}</p>
-            </div>
+            </Notice>
           )}
         </form>
       )}

@@ -1,10 +1,11 @@
+import { bookingEmailDetails } from "../services/booking-email-details.ts";
+import { positiveIdField, bookingPartySizeField } from "#src/shared/fields";
+import { sendRouteError } from "#src/shared/errors";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { BookingError } from "../services/booking.ts";
 import { changeBookingWithDetails } from "../services/change-booking.ts";
-import { hutSlotStartMs } from "../rules/booking-rules.ts";
 import {
-  formatBookingRequirements,
   sendBookingUpdate,
 } from "../services/booking-notification.ts";
 import { SmtpEmailSender, type EmailSender } from "../../notifications/sender.ts";
@@ -12,8 +13,8 @@ import { requireHiker } from "#src/shared/hooks/require-role";
 
 const changeSchema = z
   .object({
-    slotId: z.number().int().positive().optional(),
-    partySize: z.number().int().positive().max(1000).optional(),
+    slotId: positiveIdField.optional(),
+    partySize: bookingPartySizeField.optional(),
     description: z.string().max(1000).nullable().optional(),
   })
   .strict()
@@ -93,14 +94,10 @@ new slot must still start at least 2 hours later.`,
         // The database transaction has already committed. SMTP is best effort.
         if (hasChanges && request.user!.email) {
           try {
-            void sendBookingUpdate(mailSender, request.user!.email, {
-              reference: `MH-${result.bookingId}`,
-              hikerName: `${request.user!.name} ${request.user!.surname ?? ""}`.trim(),
-              slotStart: new Date(hutSlotStartMs(slot.date, slot.from)),
-              slotEnd: new Date(hutSlotStartMs(slot.date, slot.to)),
-              partySize: result.partySize,
-              requirements: formatBookingRequirements(result.description, allergens),
-            }).catch((err) => {
+            void sendBookingUpdate(mailSender, request.user!.email, bookingEmailDetails(
+              `MH-${result.bookingId}`, `${request.user!.name} ${request.user!.surname ?? ""}`.trim(),
+              slot, result.partySize, result.description, allergens,
+            )).catch((err) => {
               request.log.error({ err, bookingId }, "Failed to send booking update email");
             });
           } catch (err) {
@@ -109,11 +106,7 @@ new slot must still start at least 2 hours later.`,
         }
         return reply.status(200).send(result);
       } catch (error) {
-        if (error instanceof BookingError) {
-          return reply.status(error.statusCode).send({ error: error.message });
-        }
-        request.log.error(error);
-        return reply.status(500).send({ error: "Internal server error" });
+        return sendRouteError(request, reply, error, BookingError);
       }
     },
   );

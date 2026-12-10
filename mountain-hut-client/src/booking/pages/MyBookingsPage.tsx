@@ -9,6 +9,8 @@ import ChangeBookingPanel from "../components/ChangeBookingPanel.tsx";
 import { CHANGE_WINDOW_MS, changeBlockReason, isPast, slotStartMs } from "../rules/booking-rules.ts";
 import type { MyBooking } from "../types/booking.ts";
 import type { Table } from "../../slots/types/slot.ts";
+import Notice from "../../shared/components/Notice.tsx";
+import { formatDay, parseDate } from "../../shared/utils/date.ts";
 
 const STATUS_STYLE: Record<MyBooking["status"], { label: string; className: string; icon: IconName; accent: string }> = {
   PLACED: { label: "Confirmed", className: "bg-green-100 text-green-800 border-green-200", icon: "check", accent: "before:bg-green-500" },
@@ -18,21 +20,6 @@ const STATUS_STYLE: Record<MyBooking["status"], { label: string; className: stri
 
 const smallButton =
   "inline-flex items-center gap-1.5 rounded-lg border px-4 py-2 text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50";
-
-// "YYYY-MM-DD" -> Date at local midnight
-function fromDateString(s: string): Date {
-  const [y, m, d] = s.split("-").map(Number);
-  return new Date(y, m - 1, d);
-}
-
-function formatLongDate(s: string): string {
-  return fromDateString(s).toLocaleDateString("en-GB", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-}
 
 function formatDeadline(ms: number): string {
   return new Date(ms).toLocaleString("en-GB", {
@@ -130,7 +117,7 @@ export default function MyBookingsPage() {
 
   function renderBooking(b: MyBooking, index: number) {
     const status = STATUS_STYLE[b.status];
-    const day = fromDateString(b.date);
+    const day = parseDate(b.date);
     const info = changeInfo(b);
     const editing = editingId === b.id;
 
@@ -151,7 +138,7 @@ export default function MyBookingsPage() {
 
           <div className="min-w-0 flex-1 space-y-1.5">
             <div className="flex items-start justify-between gap-3">
-              <p className="text-lg font-semibold text-stone-900">{formatLongDate(b.date)}</p>
+              <p className="text-lg font-semibold text-stone-900">{formatDay(b.date)}</p>
               <span
                 className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-sm font-semibold ${status.className}`}
               >
@@ -245,20 +232,15 @@ export default function MyBookingsPage() {
       subtitle="Your upcoming meals at the hut and your booking history."
     >
       {notice && (
-        <div role="status" className="mb-5 flex items-center gap-2 rounded-xl border border-green-200 bg-green-50 px-3.5 py-2.5 text-sm text-green-800 animate-pop-in">
-          <Icon name="check" className="w-5 h-5" />
+        <Notice tone="success" className="animate-pop-in mb-5">
           {notice}
-        </div>
+        </Notice>
       )}
 
       {error && (
-        <div
-          role="alert"
-          className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
-        >
-          <Icon name="warning" className="w-5 h-5" />
+        <Notice>
           Could not load your bookings: {error}
-        </div>
+        </Notice>
       )}
 
       {!error && !data && (
@@ -323,7 +305,7 @@ export default function MyBookingsPage() {
         message={
           confirmingCancel && (
             <>
-              {formatLongDate(confirmingCancel.date)}, {confirmingCancel.from}–{confirmingCancel.to} ·{" "}
+              {formatDay(confirmingCancel.date)}, {confirmingCancel.from}–{confirmingCancel.to} ·{" "}
               {confirmingCancel.partySize} {confirmingCancel.partySize === 1 ? "person" : "people"}.
               <br />
               Your seats will be released and this cannot be undone.
