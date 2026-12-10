@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { createStaffBooking } from "../api/bookings-api.ts";
 import { createHiker } from "../api/hikers-api.ts";
 import ConfirmedReservation, {
@@ -57,12 +57,17 @@ function bookingError(err: unknown): string {
 interface NewReservationFormProps {
   // Called after a reservation is confirmed, e.g. to reload a list of reservations
   onCreated?: () => void;
+  // The day chosen by the page around the form: then the form has no day bar of its own
+  date?: string;
+  // A title shown at the top of the form, e.g. the section title of a page
+  heading?: ReactNode;
 }
 
 // MH-07 / MH-249: the staff flow to reserve a table for a hiker
 // ("When and how many", "Who", Reserve), reusable inside a page
-export default function NewReservationForm({ onCreated }: NewReservationFormProps) {
-  const [date, setDate] = useState(todayString());
+export default function NewReservationForm({ onCreated, date: pageDate, heading }: NewReservationFormProps) {
+  const [ownDate, setOwnDate] = useState(todayString());
+  const date = pageDate ?? ownDate;
   // Kept as text so the field can be empty while typing
   const [partySize, setPartySize] = useState("2");
   const [slotId, setSlotId] = useState<number | null>(null);
@@ -91,10 +96,16 @@ export default function NewReservationForm({ onCreated }: NewReservationFormProp
   const selectedSlot =
     slots.find((s) => s.slotId === slotId && bookable(s)) ?? null;
 
-  function changeDate(value: string) {
-    setDate(value);
+  // A slot belongs to one day: another day, chosen here or by the page, needs another slot
+  const [slotsDate, setSlotsDate] = useState(date);
+  if (slotsDate !== date) {
+    setSlotsDate(date);
     setSlotId(null);
     setError(null);
+  }
+
+  function changeDate(value: string) {
+    setOwnDate(value);
   }
 
   function changePartySize(value: string) {
@@ -236,6 +247,7 @@ export default function NewReservationForm({ onCreated }: NewReservationFormProp
         <ConfirmedReservation confirmed={confirmed} onNew={startNew} />
       ) : (
         <form onSubmit={handleSubmit} className={`${card} space-y-8`}>
+          {heading}
           <SlotStep
             date={date}
             partySize={partySize}
@@ -244,6 +256,7 @@ export default function NewReservationForm({ onCreated }: NewReservationFormProp
             current={current}
             selectedSlotId={selectedSlot?.slotId ?? null}
             onDateChange={changeDate}
+            showDayBar={pageDate === undefined}
             onPartySizeChange={changePartySize}
             onSelectSlot={selectSlot}
           />

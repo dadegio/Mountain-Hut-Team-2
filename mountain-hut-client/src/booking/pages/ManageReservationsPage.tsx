@@ -1,73 +1,122 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
 import { getStaffBookings } from "../api/bookings-api.ts";
 import NewReservationForm from "../components/NewReservationForm.tsx";
 import StaffReservationList from "../components/StaffReservationList.tsx";
 import { matchesReservation } from "../rules/reservation-search.ts";
 import type { StaffBooking } from "../types/booking.ts";
+import DayBar from "../../shared/components/DayBar.tsx";
 import PageHeader from "../../shared/components/PageHeader.tsx";
+import SectionTitle from "../../shared/components/SectionTitle.tsx";
 import Icon from "../../shared/components/Icon.tsx";
+import ShortcutsHint from "../../shared/components/ShortcutsHint.tsx";
 import Spinner from "../../shared/components/Spinner.tsx";
+import { useCalendarShortcuts } from "../../shared/hooks/useCalendarShortcuts.ts";
 import { inputBase, primaryButton, sectionCard as card } from "../../shared/styles.ts";
-import { formatDay, shiftDate, todayString } from "../../shared/utils/date.ts";
-
-// The list shows today and the next 30 days
-const RANGE_DAYS = 30;
+import { isDateString, shiftDate, todayString } from "../../shared/utils/date.ts";
 
 const emptyLine =
   "rounded-xl border-2 border-dashed border-stone-300 px-4 py-4 text-center text-base text-stone-500";
 
-// MH-249: staff see the reservations of the coming days, search them,
-// and create new ones with the existing flow
-export default function ManageReservationsPage() {
-  // Fixed when the page opens, so the range does not move while staff work
-  const [from] = useState(todayString);
-  const to = shiftDate(from, RANGE_DAYS);
+function countText(count: number): string {
+  return `${count} ${count === 1 ? "reservation" : "reservations"}`;
+}
 
-  const [bookings, setBookings] = useState<StaffBooking[] | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+// Remembers which day the reservations belong to: while it differs from the
+// chosen day, the reservations of the new day are still loading
+interface BookingsResult {
+  date: string;
+  bookings: StaffBooking[];
+  error: string | null;
+}
+
+// MH-249: staff see the reservations of a day, search them, edit them and
+// create new ones on that day with the existing flow
+export default function ManageReservationsPage() {
+  // Like Manage slots: a link can open the page on a day (?date=YYYY-MM-DD)
+  const [searchParams] = useSearchParams();
+  const [date, setDate] = useState(() => {
+    const requested = searchParams.get("date");
+    return isDateString(requested) ? requested : todayString();
+  });
+  const [result, setResult] = useState<BookingsResult | null>(null);
   const [reload, setReload] = useState(0);
   const [query, setQuery] = useState("");
-  const [creating, setCreating] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
 
   useEffect(() => {
     let active = true;
-    getStaffBookings(from, to)
-      .then((list) => {
-        if (!active) return;
-        setBookings(list);
-        setLoadError(null);
+    getStaffBookings(date, date)
+      .then((bookings) => {
+        if (active) setResult({ date, bookings, error: null });
       })
       .catch((err: Error) => {
-        if (active) setLoadError(err.message);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
+        if (active) setResult({ date, bookings: [], error: err.message });
       });
     return () => {
       active = false;
     };
-  }, [from, to, reload]);
+  }, [date, reload]);
 
+  function changeDate(value: string) {
+    setDate(value);
+    setEditingId(null);
+  }
+
+  useCalendarShortcuts({
+    onPrevious: () => changeDate(shiftDate(date, -1)),
+    onNext: () => changeDate(shiftDate(date, 1)),
+    onToday: () => changeDate(todayString()),
+  });
+
+  // After a new reservation: the list stays on screen until the new one arrives
   function refresh() {
-    setLoading(true);
     setReload((value) => value + 1);
   }
 
-  const matching = bookings?.filter((booking) => matchesReservation(booking, query)) ?? [];
+  function retry() {
+    setResult(null);
+    setReload((value) => value + 1);
+  }
+
+  // MH-240: the answer is the updated booking, so only its row changes
+  function handleSaved(updated: StaffBooking) {
+    setResult((current) =>
+      current && {
+        ...current,
+        bookings: current.bookings.map((booking) => (booking.bookingId === updated.bookingId ? updated : booking)),
+      },
+    );
+    setEditingId(null);
+  }
+
+  const loading = result?.date !== date;
+  const bookings = result?.bookings ?? [];
+  const matching = bookings.filter((booking) => matchesReservation(booking, query));
 
   return (
-    <div className="space-y-6">
+    // Wider than the default layout column, like Manage slots and Manage menus
+    <div className="relative left-1/2 -translate-x-1/2 w-[min(80rem,calc(100vw-2rem))] space-y-6">
       <PageHeader
         icon="calendar"
         eyebrow="Staff · Front desk"
         title="Manage reservations"
-        subtitle="The reservations of the coming days, and new ones for hikers who call, write or arrive at the hut."
+        subtitle="See and edit the reservations of a day, and add new ones for hikers who call, write or arrive at the hut."
       />
 
-      <section aria-label="Reservations of the coming days" className={`${card} space-y-4`}>
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="relative min-w-64 flex-1">
+      <div className={`${card} space-y-3`}>
+        <DayBar date={date} onChange={changeDate} />
+        <ShortcutsHint unit="day" />
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-[2fr_3fr] items-start">
+        <section aria-label="Reservations of the day" className={`${card} space-y-4 lg:sticky lg:top-20`}>
+          <SectionTitle
+            icon="tables"
+            title="Reservations of the day"
+            hint={loading || result?.error ? undefined : countText(bookings.length)}
+          />
+          <div className="relative">
             <Icon
               name="search"
               className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-stone-400"
@@ -81,53 +130,50 @@ export default function ManageReservationsPage() {
               className={`${inputBase} w-full pl-10`}
             />
           </div>
-          <p className="text-base text-stone-600">
-            Today – {formatDay(to, "short")}
-          </p>
-        </div>
 
-        {loading && !bookings ? (
-          <p role="status" className="flex items-center gap-3 text-base text-stone-500">
-            <Spinner />
-            Loading reservations…
-          </p>
-        ) : loadError ? (
-          <div role="alert" className="space-y-3">
-            <p className="flex items-center gap-2 text-base text-red-700">
-              <Icon name="warning" className="h-5 w-5" />
-              Could not load the reservations: {loadError}
+          {loading ? (
+            <p role="status" className="flex items-center gap-3 text-base text-stone-500">
+              <Spinner />
+              Loading reservations…
             </p>
-            <button type="button" onClick={refresh} className={primaryButton}>
-              <Icon name="repeat" className="h-5 w-5" />
-              Retry
-            </button>
-          </div>
-        ) : bookings && bookings.length === 0 ? (
-          <p className={emptyLine}>No reservations yet</p>
-        ) : matching.length === 0 ? (
-          <p className={emptyLine}>No reservations match your search</p>
-        ) : (
-          <StaffReservationList bookings={matching} />
-        )}
-      </section>
+          ) : result?.error ? (
+            <div role="alert" className="space-y-3">
+              <p className="flex items-center gap-2 text-base text-red-700">
+                <Icon name="warning" className="h-5 w-5" />
+                Could not load the reservations: {result.error}
+              </p>
+              <button type="button" onClick={retry} className={primaryButton}>
+                <Icon name="repeat" className="h-5 w-5" />
+                Retry
+              </button>
+            </div>
+          ) : bookings.length === 0 ? (
+            <p className={emptyLine}>No reservations yet</p>
+          ) : matching.length === 0 ? (
+            <p className={emptyLine}>No reservations match your search</p>
+          ) : (
+            // Scrolls inside, so a long day does not push the page down
+            <div className="max-h-[32rem] overflow-y-auto pr-1">
+              <StaffReservationList
+                bookings={matching}
+                editingId={editingId}
+                onEdit={setEditingId}
+                onCancelEdit={() => setEditingId(null)}
+                onSaved={handleSaved}
+              />
+            </div>
+          )}
+        </section>
 
-      {/* Works even when the list could not be loaded */}
-      <div className="flex flex-col items-center gap-2">
-        <button
-          type="button"
-          onClick={() => setCreating((open) => !open)}
-          aria-expanded={creating}
-          aria-label={creating ? "Close the new reservation" : "Create a new reservation"}
-          className="flex h-14 w-14 items-center justify-center rounded-full bg-green-700 text-white shadow-md transition-all hover:bg-green-800 hover:shadow-lg active:scale-95 cursor-pointer"
-        >
-          <Icon name={creating ? "close" : "plus"} className="h-7 w-7" />
-        </button>
-        <span aria-hidden="true" className="text-base font-medium text-stone-700">
-          {creating ? "Close" : "Create a new reservation"}
-        </span>
+        {/* Always open, on the day chosen above; works even when the list could not be loaded */}
+        <section aria-label="New reservation" className="animate-fade-up" style={{ animationDelay: "80ms" }}>
+          <NewReservationForm
+            date={date}
+            onCreated={refresh}
+            heading={<SectionTitle icon="plus" title="New reservation" hint="For hikers who call, write or arrive at the hut" />}
+          />
+        </section>
       </div>
-
-      {creating && <NewReservationForm onCreated={refresh} />}
     </div>
   );
 }

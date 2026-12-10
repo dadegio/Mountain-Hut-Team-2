@@ -7,7 +7,9 @@ import { getAvailability } from "../../../src/booking/api/availability-api.ts";
 import {
   createStaffBooking,
   getStaffBookings,
+  updateStaffBooking,
 } from "../../../src/booking/api/bookings-api.ts";
+import { getAllergens } from "../../../src/booking/api/allergens-api.ts";
 import { searchHikers } from "../../../src/booking/api/hikers-api.ts";
 import { ApiError } from "../../../src/shared/api/client.ts";
 import type { StaffBooking } from "../../../src/booking/types/booking.ts";
@@ -17,6 +19,10 @@ import type { HikerMatch } from "../../../src/booking/types/hiker.ts";
 vi.mock("../../../src/booking/api/bookings-api.ts", () => ({
   getStaffBookings: vi.fn(),
   createStaffBooking: vi.fn(),
+  updateStaffBooking: vi.fn(),
+}));
+vi.mock("../../../src/booking/api/allergens-api.ts", () => ({
+  getAllergens: vi.fn(),
 }));
 vi.mock("../../../src/booking/api/availability-api.ts", () => ({
   getAvailability: vi.fn(),
@@ -27,7 +33,7 @@ vi.mock("../../../src/booking/api/hikers-api.ts", () => ({
 }));
 
 const TODAY = "2026-11-04"; // a Wednesday
-const IN_30_DAYS = "2026-12-04";
+const TOMORROW = "2026-11-05";
 
 const mario: HikerMatch = {
   id: 7,
@@ -74,7 +80,7 @@ function renderPage(path = "/employee/reservations") {
 }
 
 const row = (id: number) => screen.findByRole("listitem", { name: `Reservation #${id}` });
-const plusButton = () => screen.getByRole("button", { name: "Create a new reservation" });
+const newReservation = () => screen.getByRole("region", { name: "New reservation" });
 
 describe("ManageReservationsPage (MH-249)", () => {
   beforeEach(() => {
@@ -98,6 +104,10 @@ describe("ManageReservationsPage (MH-249)", () => {
       ],
     });
     vi.mocked(searchHikers).mockResolvedValue([mario]);
+    vi.mocked(getAllergens).mockResolvedValue([
+      { id: 1, name: "Gluten" },
+      { id: 3, name: "Peanuts" },
+    ]);
   });
 
   afterEach(() => {
@@ -105,13 +115,47 @@ describe("ManageReservationsPage (MH-249)", () => {
   });
 
   describe("list", () => {
-    it("asks for the reservations of today and the next 30 days", async () => {
+    it("asks for the reservations of today", async () => {
       vi.mocked(getStaffBookings).mockResolvedValue([]);
       renderPage();
 
       expect(screen.getByRole("heading", { name: "Manage reservations" })).toBeInTheDocument();
-      expect(getStaffBookings).toHaveBeenCalledWith(TODAY, IN_30_DAYS);
-      expect(screen.getByText("Today – Fri 4 Dec")).toBeInTheDocument();
+      expect(screen.getByLabelText("Day")).toHaveValue(TODAY);
+      expect(getStaffBookings).toHaveBeenCalledWith(TODAY, TODAY);
+    });
+
+    it("moves to the next and previous day with the day bar, and loads that day", async () => {
+      vi.mocked(getStaffBookings).mockResolvedValue([]);
+      const user = renderPage();
+      await screen.findByText("No reservations yet");
+
+      await user.click(screen.getByRole("button", { name: "Next day" }));
+      expect(getStaffBookings).toHaveBeenLastCalledWith(TOMORROW, TOMORROW);
+      expect(await screen.findByText("No reservations yet")).toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Previous day" }));
+      expect(getStaffBookings).toHaveBeenLastCalledWith(TODAY, TODAY);
+    });
+
+    it("says it is loading while another day is loading, not the old day's reservations", async () => {
+      vi.mocked(getStaffBookings)
+        .mockResolvedValueOnce([reservation()])
+        .mockReturnValueOnce(new Promise(() => {}));
+      const user = renderPage();
+      await row(12);
+
+      await user.click(screen.getByRole("button", { name: "Next day" }));
+
+      expect(screen.getByRole("status")).toHaveTextContent("Loading reservations…");
+      expect(screen.queryByRole("listitem", { name: "Reservation #12" })).not.toBeInTheDocument();
+    });
+
+    it("opens on the day of the link (?date=), like Manage slots", async () => {
+      vi.mocked(getStaffBookings).mockResolvedValue([]);
+      renderPage("/employee/reservations?date=2026-11-20");
+
+      expect(screen.getByLabelText("Day")).toHaveValue("2026-11-20");
+      expect(getStaffBookings).toHaveBeenCalledWith("2026-11-20", "2026-11-20");
     });
 
     it("says it is loading until the reservations arrive", async () => {
@@ -210,20 +254,29 @@ describe("ManageReservationsPage (MH-249)", () => {
   });
 
   describe("creating a reservation", () => {
-    it("opens the creation flow under the + button, and closes it again", async () => {
+    it("shows the New reservation form next to the list, always open, on today", async () => {
+      vi.mocked(getStaffBookings).mockResolvedValue([]);
+      renderPage();
+
+      const form = newReservation();
+      expect(within(form).getByRole("heading", { name: "New reservation" })).toBeInTheDocument();
+      expect(within(form).getByLabelText("People")).toBeInTheDocument();
+      expect(getAvailability).toHaveBeenLastCalledWith(TODAY, 2);
+      expect(screen.queryByRole("button", { name: "Create a new reservation" })).not.toBeInTheDocument();
+    });
+
+    it("books on the day chosen at the top, without a second day field", async () => {
       vi.mocked(getStaffBookings).mockResolvedValue([]);
       const user = renderPage();
+      await screen.findByText("No reservations yet");
 
-      expect(plusButton()).toHaveAttribute("aria-expanded", "false");
-      expect(screen.queryByLabelText("People")).not.toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Next day" }));
 
-      await user.click(plusButton());
-      expect(screen.getByLabelText("People")).toBeInTheDocument();
+      expect(screen.getAllByLabelText("Day")).toHaveLength(1);
+      expect(getAvailability).toHaveBeenLastCalledWith(TOMORROW, 2);
 
-      const close = screen.getByRole("button", { name: "Close the new reservation" });
-      expect(close).toHaveAttribute("aria-expanded", "true");
-      await user.click(close);
-      expect(screen.queryByLabelText("People")).not.toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Previous day" }));
+      expect(getAvailability).toHaveBeenLastCalledWith(TODAY, 2);
     });
 
     it("can create a reservation even when the list could not be loaded", async () => {
@@ -231,9 +284,9 @@ describe("ManageReservationsPage (MH-249)", () => {
       const user = renderPage();
       await screen.findByRole("alert");
 
-      await user.click(plusButton());
+      await user.click(await within(newReservation()).findByRole("button", { name: /19:00–21:00/ }));
 
-      expect(screen.getByLabelText("People")).toBeInTheDocument();
+      expect(within(newReservation()).getByLabelText("Name, phone or email")).toBeInTheDocument();
     });
 
     it("loads the list again after a reservation, so it shows the new one", async () => {
@@ -249,7 +302,6 @@ describe("ManageReservationsPage (MH-249)", () => {
       const user = renderPage();
       expect(await screen.findByText("No reservations yet")).toBeInTheDocument();
 
-      await user.click(plusButton());
       await user.click(await screen.findByRole("button", { name: /19:00–21:00/ }));
       await user.type(screen.getByLabelText("Name, phone or email"), "rossi");
       await user.click(await screen.findByRole("button", { name: /Mario Rossi/ }));
@@ -259,6 +311,119 @@ describe("ManageReservationsPage (MH-249)", () => {
       expect(await row(20)).toBeInTheDocument();
       expect(getStaffBookings).toHaveBeenCalledTimes(2);
       expect(screen.queryByText("No reservations yet")).not.toBeInTheDocument();
+    });
+  });
+
+  // MH-240: staff change the party size, notes and allergens of a placed reservation
+  describe("edit", () => {
+    const editButton = (id: number) => screen.getByRole("button", { name: `Edit reservation #${id}` });
+    const editForm = (id: number) => screen.getByRole("group", { name: `Edit reservation #${id}` });
+
+    it("offers Edit only for placed reservations", async () => {
+      vi.mocked(getStaffBookings).mockResolvedValue([reservation(), anna]);
+      renderPage();
+      await row(12);
+
+      expect(editButton(12)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Edit reservation #13" })).not.toBeInTheDocument();
+    });
+
+    it("opens the form filled with the reservation, and Cancel closes it without saving", async () => {
+      vi.mocked(getStaffBookings).mockResolvedValue([reservation()]);
+      const user = renderPage();
+      await row(12);
+
+      await user.click(editButton(12));
+      const form = editForm(12);
+      expect(within(form).getByLabelText("People")).toHaveValue(2);
+      expect(within(form).getByLabelText("Notes")).toHaveValue("Table near the window");
+      expect(await within(form).findByRole("checkbox", { name: "Peanuts" })).toBeChecked();
+      expect(within(form).getByRole("checkbox", { name: "Gluten" })).not.toBeChecked();
+      // the row does not offer Edit twice
+      expect(screen.queryByRole("button", { name: "Edit reservation #12" })).not.toBeInTheDocument();
+
+      await user.click(within(form).getByRole("button", { name: "Cancel" }));
+
+      expect(screen.queryByRole("group", { name: "Edit reservation #12" })).not.toBeInTheDocument();
+      expect(updateStaffBooking).not.toHaveBeenCalled();
+    });
+
+    it("sends only the changes and shows the updated row without loading the list again", async () => {
+      vi.mocked(getStaffBookings).mockResolvedValue([reservation()]);
+      vi.mocked(updateStaffBooking).mockResolvedValue(
+        reservation({
+          partySize: 4,
+          description: null,
+          allergens: [{ id: 1, name: "Gluten" }],
+          tables: [{ id: 4, code: "T4", seats: 4 }],
+        }),
+      );
+      const user = renderPage();
+      await row(12);
+
+      await user.click(editButton(12));
+      const form = editForm(12);
+      await user.clear(within(form).getByLabelText("People"));
+      await user.type(within(form).getByLabelText("People"), "4");
+      await user.clear(within(form).getByLabelText("Notes"));
+      await user.click(await within(form).findByRole("checkbox", { name: "Peanuts" }));
+      await user.click(within(form).getByRole("checkbox", { name: "Gluten" }));
+      await user.click(within(form).getByRole("button", { name: "Save changes" }));
+
+      expect(updateStaffBooking).toHaveBeenCalledWith(12, { partySize: 4, description: null, allergenIds: [1] });
+      const updated = await row(12);
+      expect(await within(updated).findByText("4 people")).toBeInTheDocument();
+      expect(within(updated).getByText("T4 · 4 seats")).toBeInTheDocument();
+      expect(within(within(updated).getByRole("list", { name: "Allergens" })).getByText("Gluten")).toBeInTheDocument();
+      expect(screen.queryByRole("group", { name: "Edit reservation #12" })).not.toBeInTheDocument();
+      expect(getStaffBookings).toHaveBeenCalledTimes(1);
+    });
+
+    it("says so when nothing changed, and does not call the backend", async () => {
+      vi.mocked(getStaffBookings).mockResolvedValue([reservation()]);
+      const user = renderPage();
+      await row(12);
+
+      await user.click(editButton(12));
+      await user.click(within(editForm(12)).getByRole("button", { name: "Save changes" }));
+
+      expect(screen.getByRole("alert")).toHaveTextContent("You haven't changed anything yet.");
+      expect(updateStaffBooking).not.toHaveBeenCalled();
+    });
+
+    it("shows the message of the backend when a bigger party does not fit, and keeps the form open", async () => {
+      vi.mocked(getStaffBookings).mockResolvedValue([reservation()]);
+      vi.mocked(updateStaffBooking).mockRejectedValue(
+        new ApiError(409, "Not enough available seats for this time slot"),
+      );
+      const user = renderPage();
+      await row(12);
+
+      await user.click(editButton(12));
+      const form = editForm(12);
+      await user.clear(within(form).getByLabelText("People"));
+      await user.type(within(form).getByLabelText("People"), "12");
+      await user.click(within(form).getByRole("button", { name: "Save changes" }));
+
+      expect(await within(form).findByRole("alert")).toHaveTextContent(
+        "Not enough available seats for this time slot",
+      );
+      expect(within(form).getByLabelText("People")).toHaveValue(12);
+      expect(within(form).getByRole("button", { name: "Save changes" })).toBeEnabled();
+    });
+
+    it("does not accept a party size of 0", async () => {
+      vi.mocked(getStaffBookings).mockResolvedValue([reservation()]);
+      const user = renderPage();
+      await row(12);
+
+      await user.click(editButton(12));
+      const form = editForm(12);
+      await user.clear(within(form).getByLabelText("People"));
+      await user.click(within(form).getByRole("button", { name: "Save changes" }));
+
+      expect(within(form).getByRole("alert")).toHaveTextContent("Party size must be between 1 and 20.");
+      expect(updateStaffBooking).not.toHaveBeenCalled();
     });
   });
 });

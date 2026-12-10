@@ -8,6 +8,7 @@ import type {
   CreateStaffBookingRequest,
   MyBooking,
   StaffBooking,
+  UpdateStaffBookingRequest,
 } from "../types/booking.ts";
 
 // optional extras for a booking (MH-05)
@@ -48,6 +49,15 @@ export function createStaffBooking(body: CreateStaffBookingRequest) {
 export function getStaffBookings(from: string, to: string) {
   const params = new URLSearchParams({ from, to });
   return apiFetch<StaffBooking[]>(`/bookings/staff?${params}`);
+}
+
+// PATCH /api/v1/staff/bookings/:id: staff change the party size, notes or
+// allergens of a placed booking (MH-240); returns the updated booking
+export function updateStaffBooking(bookingId: number, changes: UpdateStaffBookingRequest) {
+  return apiFetch<StaffBooking>(`/staff/bookings/${bookingId}`, {
+    method: "PATCH",
+    body: JSON.stringify(changes),
+  });
 }
 
 // GET /api/v1/bookings/mine: the logged-in hiker's bookings

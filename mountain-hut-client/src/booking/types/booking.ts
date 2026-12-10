@@ -83,6 +83,16 @@ export interface StaffBooking {
   tables: { id: number; code: string; seats: number }[]; // [] when canceled
 }
 
+// --- PATCH /api/v1/staff/bookings/:id (MH-240) ---
+
+// send only what changes, at least one field; null or [] clears them.
+// The answer is the updated booking, like one item of the staff list
+export interface UpdateStaffBookingRequest {
+  partySize?: number;
+  description?: string | null;
+  allergenIds?: number[];
+}
+
 // --- PATCH /api/v1/bookings/:id (MH-39) ---
 
 // send only what changes, at least one field

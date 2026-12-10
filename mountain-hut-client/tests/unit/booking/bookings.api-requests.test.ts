@@ -6,6 +6,7 @@ import {
   createStaffBooking,
   getMyBookings,
   getStaffBookings,
+  updateStaffBooking,
 } from '../../../src/booking/api/bookings-api.ts'
 import { ApiError } from '../../../src/shared/api/client.ts'
 
@@ -108,6 +109,44 @@ describe('bookings API', () => {
     expect(error).toBeInstanceOf(ApiError)
     expect(error.status).toBe(403)
     expect(error.message).toContain('Staff only')
+  })
+
+  // MH-240: staff change a placed reservation
+  it('updateStaffBooking sends PATCH /api/v1/staff/bookings/:id with only the changes, and returns the booking', async () => {
+    const updated = {
+      bookingId: 12,
+      status: 'PLACED',
+      partySize: 4,
+      description: null,
+      allergens: [{ id: 1, name: 'Gluten' }],
+      date: '2026-12-11',
+      slot: { id: 5, from: '19:00', to: '21:00' },
+      hiker: { id: 7, name: 'Mario', surname: 'Rossi', phoneNumber: null, email: null },
+      tables: [{ id: 4, code: 'T4', seats: 4 }],
+    }
+    const fetchMock = vi.fn().mockResolvedValue(fakeResponse(200, updated))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const booking = await updateStaffBooking(12, { partySize: 4, description: null, allergenIds: [1] })
+
+    const [url, options] = fetchMock.mock.calls[0]
+    expect(url).toBe('/api/v1/staff/bookings/12')
+    expect(options.method).toBe('PATCH')
+    expect(JSON.parse(options.body)).toEqual({ partySize: 4, description: null, allergenIds: [1] })
+    expect(booking).toEqual(updated)
+  })
+
+  it('updateStaffBooking throws ApiError with the backend message when the seats are not enough (409)', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(fakeResponse(409, { error: 'Not enough available seats for this time slot' })),
+    )
+
+    const error = await updateStaffBooking(12, { partySize: 12 }).catch((e) => e)
+
+    expect(error).toBeInstanceOf(ApiError)
+    expect(error.status).toBe(409)
+    expect(error.message).toContain('Not enough available seats')
   })
 
   it('createStaffBooking sends POST /api/v1/staff/bookings with the hiker, slot and party', async () => {
