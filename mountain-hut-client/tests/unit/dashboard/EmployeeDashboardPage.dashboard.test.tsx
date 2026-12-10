@@ -280,6 +280,7 @@ describe('EmployeeDashboardPage', () => {
     const shortcuts = screen.getByRole('navigation', { name: 'Shortcuts' })
     expect(within(shortcuts).getByRole('link', { name: /Manage slots/ })).toHaveAttribute('href', '/employee/slots')
     expect(within(shortcuts).getByRole('link', { name: /Manage menus/ })).toHaveAttribute('href', '/employee/menus')
-    expect(within(shortcuts).getByRole('link', { name: /New reservation/ })).toHaveAttribute('href', '/employee/reservations')
+    // MH-249: the reservations page, with the list and the creation flow
+    expect(within(shortcuts).getByRole('link', { name: /Manage reservations/ })).toHaveAttribute('href', '/employee/reservations')
   })
 })

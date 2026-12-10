@@ -206,7 +206,7 @@ test.describe('Staff dashboard: occupancy calendar', () => {
     await expect(page).toHaveURL(/\/employee\/menus$/)
 
     await page.goto('/employee')
-    await shortcuts.getByRole('link', { name: /New reservation/ }).click()
+    await shortcuts.getByRole('link', { name: /Manage reservations/ }).click()
     await expect(page).toHaveURL(/\/employee\/reservations$/)
   })
 
