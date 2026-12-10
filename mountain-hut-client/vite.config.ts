@@ -5,9 +5,10 @@ import { configDefaults } from 'vitest/config'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  cacheDir: process.env.E2E_VITE_CACHE_DIR ?? "node_modules/.vite",
   server: {
     proxy: {
-      "/api": "http://localhost:3000",
+      "/api": process.env.E2E_BACKEND_URL ?? "http://localhost:3000",
     },
   },
   test: {
