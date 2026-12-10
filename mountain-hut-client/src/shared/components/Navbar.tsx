@@ -149,11 +149,13 @@ export default function Navbar() {
                 </>
               )}
             >
-              {manageItems.map((item) => (
-                <NavLink key={item.path} to={item.path} end={item.end} role="menuitem" className={menuLinkClass}>
-                  {item.label}
-                </NavLink>
-              ))}
+              {(close) =>
+                manageItems.map((item) => (
+                  <NavLink key={item.path} to={item.path} end={item.end} role="menuitem" onClick={close} className={menuLinkClass}>
+                    {item.label}
+                  </NavLink>
+                ))
+              }
             </NavDropdown>
           )}
 
@@ -188,6 +190,8 @@ export default function Navbar() {
                   </>
                 )}
               >
+                {(close) => (
+                <>
                 <div className="px-4 py-2 border-b border-stone-100">
                   <p className="text-sm font-semibold text-stone-900 truncate">
                     {user.name} {user.surname}
@@ -201,7 +205,7 @@ export default function Navbar() {
                 {(accountItems.length > 0 || isStaff) && (
                   <div className="py-1 border-b border-stone-100">
                     {accountItems.map((item) => (
-                      <NavLink key={item.path} to={item.path} end={item.end} role="menuitem" className={menuLinkClass}>
+                      <NavLink key={item.path} to={item.path} end={item.end} role="menuitem" onClick={close} className={menuLinkClass}>
                         {item.label}
                       </NavLink>
                     ))}
@@ -211,6 +215,7 @@ export default function Navbar() {
                         target="_blank"
                         rel="noopener noreferrer"
                         role="menuitem"
+                        onClick={close}
                         title="Open Hut Email Service"
                         className={menuLinkClass({ isActive: false })}
                       >
@@ -225,7 +230,10 @@ export default function Navbar() {
                   <button
                     type="button"
                     role="menuitem"
-                    onClick={askLogout}
+                    onClick={() => {
+                      close();
+                      askLogout();
+                    }}
                     className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 flex items-center gap-2 transition-colors cursor-pointer"
                   >
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
@@ -238,6 +246,8 @@ export default function Navbar() {
                     Logout
                   </button>
                 </div>
+                </>
+                )}
               </NavDropdown>
             </>
           )}
