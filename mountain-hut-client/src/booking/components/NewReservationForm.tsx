@@ -1,12 +1,11 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { createStaffBooking } from "../api/bookings-api.ts";
 import { createHiker } from "../api/hikers-api.ts";
 import ConfirmedReservation, {
   type Confirmed,
-} from "../components/ConfirmedReservation.tsx";
-import SlotStep from "../components/SlotStep.tsx";
+} from "./ConfirmedReservation.tsx";
+import SlotStep from "./SlotStep.tsx";
 import { useAvailability } from "../hooks/useAvailability.ts";
-import PageHeader from "../../shared/components/PageHeader.tsx";
 import Icon from "../../shared/components/Icon.tsx";
 import { primaryButton, sectionCard as card } from "../../shared/styles.ts";
 import { ApiError } from "../../shared/api/client.ts";
@@ -25,7 +24,7 @@ import {
   type NewHiker,
   type QuickDetails,
 } from "../types/hiker.ts";
-import HikerStep from "../components/HikerStep.tsx";
+import HikerStep from "./HikerStep.tsx";
 import { MAX_PARTY_SIZE } from "../types/booking.ts";
 import { people } from "../../shared/utils/formatting.ts";
 import Notice from "../../shared/components/Notice.tsx";
@@ -55,8 +54,20 @@ function bookingError(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-export default function EmployeeReservationPage() {
-  const [date, setDate] = useState(todayString());
+interface NewReservationFormProps {
+  // Called after a reservation is confirmed, e.g. to reload a list of reservations
+  onCreated?: () => void;
+  // The day chosen by the page around the form: then the form has no day bar of its own
+  date?: string;
+  // A title shown at the top of the form, e.g. the section title of a page
+  heading?: ReactNode;
+}
+
+// MH-07 / MH-249: the staff flow to reserve a table for a hiker
+// ("When and how many", "Who", Reserve), reusable inside a page
+export default function NewReservationForm({ onCreated, date: pageDate, heading }: NewReservationFormProps) {
+  const [ownDate, setOwnDate] = useState(todayString());
+  const date = pageDate ?? ownDate;
   // Kept as text so the field can be empty while typing
   const [partySize, setPartySize] = useState("2");
   const [slotId, setSlotId] = useState<number | null>(null);
@@ -85,10 +96,16 @@ export default function EmployeeReservationPage() {
   const selectedSlot =
     slots.find((s) => s.slotId === slotId && bookable(s)) ?? null;
 
-  function changeDate(value: string) {
-    setDate(value);
+  // A slot belongs to one day: another day, chosen here or by the page, needs another slot
+  const [slotsDate, setSlotsDate] = useState(date);
+  if (slotsDate !== date) {
+    setSlotsDate(date);
     setSlotId(null);
     setError(null);
+  }
+
+  function changeDate(value: string) {
+    setOwnDate(value);
   }
 
   function changePartySize(value: string) {
@@ -214,6 +231,7 @@ export default function EmployeeReservationPage() {
         hiker: target,
         temporaryPassword: password,
       });
+      onCreated?.();
     } catch (err) {
       setError(bookingError(err));
       // Someone else may have taken the seats in the meantime
@@ -224,18 +242,12 @@ export default function EmployeeReservationPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        icon="calendar"
-        eyebrow="Staff · Front desk"
-        title="New reservation"
-        subtitle="For hikers who call, write or arrive at the hut."
-      />
-
+    <>
       {confirmed ? (
         <ConfirmedReservation confirmed={confirmed} onNew={startNew} />
       ) : (
         <form onSubmit={handleSubmit} className={`${card} space-y-8`}>
+          {heading}
           <SlotStep
             date={date}
             partySize={partySize}
@@ -244,6 +256,7 @@ export default function EmployeeReservationPage() {
             current={current}
             selectedSlotId={selectedSlot?.slotId ?? null}
             onDateChange={changeDate}
+            showDayBar={pageDate === undefined}
             onPartySizeChange={changePartySize}
             onSelectSlot={selectSlot}
           />
@@ -288,6 +301,6 @@ export default function EmployeeReservationPage() {
           )}
         </form>
       )}
-    </div>
+    </>
   );
 }
