@@ -189,7 +189,7 @@ test.describe('as an employee', () => {
   })
 
   test('adds a table, which can then be selected, and refuses a duplicate code', async ({ page }) => {
-    const code = `E${randomUUID().slice(0, 8)}`
+    const code = `T${randomUUID().slice(0, 8)}`
 
     await page.getByLabel('Table code').fill(code)
     await page.getByLabel('Seats', { exact: true }).fill('5')
