@@ -18,6 +18,8 @@ import {
   hikeParamsSchema,
   overdueNotificationReadSchema,
   overdueNotificationSchema,
+  overdueResolutionReadSchema,
+  overdueResolutionSchema,
   registerHikeSchema,
   staffHikeQuerySchema,
 } from "#src/hikes/hike-schema";
@@ -90,6 +92,7 @@ Returns the total party size and the list of additional companions registered fo
 Updates the total party size and replaces the list of additional companions for a hike owned by the authenticated hiker.
 
 - Accepts up to partySize - 1 additional members (with required name and optional surname and phone number), or an empty list to reset to a solo hike.
+- The party can be changed until the hike starts. Returns 409 once it has started or after it was completed or cancelled.
 - Returns 404 if the hike does not exist or belongs to another hiker.
 `,
         params: hikeIdParamsSchema,
@@ -97,19 +100,24 @@ Updates the total party size and replaces the list of additional companions for 
       },
     },
     async (request, reply) => {
-      const party = await replaceHikeParty(
+      const result = await replaceHikeParty(
         request.params.id,
         request.user!.id,
         request.body,
       );
 
-      if (!party) {
-        return reply
-          .status(StatusCodes.NOT_FOUND)
-          .send({ error: "Hike not found" });
+      switch (result.status) {
+        case "not-found":
+          return reply
+            .status(StatusCodes.NOT_FOUND)
+            .send({ error: "Hike not found" });
+        case "closed":
+          return reply
+            .status(StatusCodes.CONFLICT)
+            .send({ error: "The party can no longer be changed for this hike" });
+        case "replaced":
+          return reply.status(StatusCodes.OK).send(result.party);
       }
-
-      return reply.status(StatusCodes.OK).send(party);
     },
   );
 
@@ -282,6 +290,61 @@ Updates the total party size and replaces the list of additional companions for 
         return reply
           .status(StatusCodes.NOT_FOUND)
           .send({ error: "Overdue notification not found" });
+      }
+      return reply
+        .status(StatusCodes.OK)
+        .send({ id: request.params.id, read: true });
+    },
+  );
+
+  // MH-24: staff-only notices that an overdue hiker returned safely
+  typed.get(
+    "/overdue-notifications/resolved",
+    {
+      preHandler: requireStaff,
+      schema: {
+        tags: ["Hikes"],
+        summary: "List unread resolved overdue hike notifications",
+        description:
+          "Roles: `EMPLOYEE`, `WARDEN`. Returns unread in-app notices for overdue hikes whose hiker has confirmed a safe arrival, newest first.",
+        operationId: "listUnreadOverdueResolutions",
+        response: {
+          [StatusCodes.OK]: z.array(overdueResolutionSchema),
+        },
+      },
+    },
+    async (_request, reply) => {
+      const resolutions = await OverdueNotificationRepository.listUnreadResolved();
+      return reply.status(StatusCodes.OK).send(resolutions);
+    },
+  );
+
+  typed.patch(
+    "/overdue-notifications/resolved/:id/read",
+    {
+      preHandler: requireStaff,
+      schema: {
+        tags: ["Hikes"],
+        summary: "Mark a resolved overdue hike notification as read",
+        description:
+          "Roles: `EMPLOYEE`, `WARDEN`. Marks a safe-return notice as read for all staff.",
+        operationId: "markOverdueResolutionRead",
+        params: hikeParamsSchema,
+        response: {
+          [StatusCodes.OK]: overdueResolutionReadSchema,
+          [StatusCodes.NOT_FOUND]: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const updated =
+        await OverdueNotificationRepository.markResolutionAsRead(
+          request.params.id,
+        );
+      if (!updated) {
+        return reply
+          .status(StatusCodes.NOT_FOUND)
+          .send({ error: "Overdue resolution notification not found" });
       }
       return reply
         .status(StatusCodes.OK)
