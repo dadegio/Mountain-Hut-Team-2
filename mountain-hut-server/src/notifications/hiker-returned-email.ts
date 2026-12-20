@@ -4,7 +4,7 @@ import { db } from "../db/database.ts";
 import { hikesTable, usersTable } from "../db/schema.ts";
 import { UserRepository } from "../users/user-repository.ts";
 import { emailSender, type EmailSender } from "./sender.ts";
-import { dayFmt, esc, timeFmt } from "./utils.ts";
+import { esc, formatDateTime } from "./utils.ts";
 
 export interface HikerReturnedEmailDetails {
   hikeId: number;
@@ -21,11 +21,6 @@ export interface HikerReturnedEmailDetails {
   emergencyContactPhone: string | null;
 }
 
-function formatDateTime(value: string): string {
-  const date = new Date(value);
-  return `${dayFmt.format(date)} at ${timeFmt.format(date)}`;
-}
-
 export function renderHikerReturnedEmail(details: HikerReturnedEmailDetails) {
   const hikerName = [details.hikerName, details.hikerSurname]
     .filter(Boolean)
@@ -36,8 +31,7 @@ export function renderHikerReturnedEmail(details: HikerReturnedEmailDetails) {
   const passagePoints = details.intermediatePoints.join(", ") || "None";
   const hikerEmail = details.hikerEmail ?? "Not provided";
   const hikerPhone = details.hikerPhoneNumber ?? "Not provided";
-  const emergencyContactPhone =
-    details.emergencyContactPhone ?? "Not provided";
+  const emergencyContactPhone = details.emergencyContactPhone ?? "Not provided";
 
   const subject = `Hiker returned safely for hike #${details.hikeId}`;
   const text = [
