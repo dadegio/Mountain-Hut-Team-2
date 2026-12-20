@@ -80,18 +80,12 @@ $$
 
 ### 2.5 Technical Debt Management
 
-**Strategy adopted:** We continued with the same SonarCloud-driven approach adopted in Sprint 3, addressing newly flagged security and maintainability issues (including Dockerfile hardening). In addition, we dedicated extra refactoring effort across both backend and frontend to reduce code duplication, lowering it from **3.9%** to **2.5%**.
-
-**SonarQube snapshot (overall code):**
-- **Open/Confirmed issues:** 4 total
-- **Security:** Rating **B** — 2 open issues (100% Low, −83.3%), 14 closed in the last 30 days
-- **Security Hotspots:** Rating **A** — 0 open hotspots
-- **Reliability:** Rating **A** — 2 open issues (100% Medium), 3 closed in the last 30 days
-- **Maintainability:** Rating **A** — 2 open issues
-- **Duplications:** 3.9% prior to final merge (reduced to 2.5% after Sprint 4 refactoring)
+**Strategy adopted:** We continued with the same SonarCloud-driven approach adopted in Sprint 3, addressing newly flagged security and maintainability issues (including Dockerfile hardening). In addition, we dedicated extra refactoring effort across both backend and frontend to reduce code duplication, lowering it from **3.9%** to **2.1%**.
 
 - Total hours estimated at sprint planning: 4h 50m
 - Total hours spent: 5h 30m
+
+![SonarCloud Overview](./figures/sprint4-sonarcloud-overview.webp)
 
 ## 3. Assessment
 
@@ -99,9 +93,11 @@ $$
 
 > What caused your errors in estimation (if any)?
 
-For the user stories, our estimates were fairly accurate and slightly conservative: knowing the project better made sprint planning faster, and our simpler workflow, plus reusing earlier solutions reduced integration and review time.
+Overall, our total sprint estimate was fairly accurate: we planned 96 hours over two weeks and spent 88h 55m. The ~7-hour gap was mainly due to overestimating both the sprint planning, which took 13h 30m instead of 18h (-4h 30m), and the retrospective discussion took 4h 30m instead of 6h (-1h 30m). Accounting for those 6 overestimated hours, our effective total aligns closely with the original plan (94h 55m vs 96h).
 
-Most of our estimation errors came from general improvement and cleanup tasks (such as usability polish, reducing duplication, speeding up tests, and reaching the coverage target), which had a broader, less predictable scope across the whole application and generally took longer than we anticipated.
+For the user stories, our estimates were fairly accurate and slightly conservative: knowing the project better made planning faster, and a simpler workflow—along with reusing earlier solutions—reduced integration and review time.
+
+On a per-task level, most of the estimation variance came from general improvement and cleanup tasks (such as usability polish, reducing duplication, speeding up tests, and reaching the coverage target), which had a broader, less predictable scope across the whole application and generally took longer than anticipated.
 
 ### 3.2 Lessons Learned
 
@@ -111,7 +107,6 @@ Adopting the new branching workflow made the overall process much smoother, resu
 
 Reviewing each pull request as soon as it was ready—rather than waiting to do one large review at the end of a story—kept feedback focused and prevented last-minute bottlenecks.
 
-
 ### 3.3 Improvement Goals
 
 #### 3.3.1 Achieved
@@ -119,7 +114,6 @@ Reviewing each pull request as soon as it was ready—rather than waiting to do 
 > Which improvement goals set in the previous retrospective were you able to achieve?
 
 We successfully adopted the simpler branching and incremental code review workflow planned in the previous retrospective, and found a branch management setup that truly works for our team. If we were to continue with additional sprints, everyone would feel comfortable keeping this workflow in place.
-
 
 Lastly, for the first time, we completed sprint planning and preparation in less time than estimated.
 
@@ -131,17 +125,14 @@ While we met our main workflow goals, we still could have wrapped up some tasks 
 
 Also, some pull requests still stayed open longer than anticipated and could have been reviewed and closed earlier. Although we handled this much better than in previous sprints, there is still room for improvement in closing PRs more promptly.
 
-
 #### 3.3.3 For the next sprint
 
 > Improvement goals for the next sprint and how to achieve them (technical tasks, team coordination, etc.)
 
-If there were a next sprint, we would keep the current branching and review workflow—since it proved to work well for the team—while focusing on reviewing and closing open pull requests more promptly.
-
+Moving forward, we plan to keep the current branching and review workflow—since it proved to work well for the team—while focusing on reviewing and closing open pull requests more promptly.
 
 ### 3.4 Thing we're proud of as a team
 
 > One thing you are proud of as a Team!!
 
 We are proud that we delivered all 28 committed story points—our highest completed total alongside Sprint 1, and a big step up from Sprint 3—while keeping statement and line coverage above 95% on both backend and frontend.
-
