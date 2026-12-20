@@ -52,6 +52,22 @@ async function main() {
         type: "HIKER",
       },
       {
+        email: "elena.conti@example.com",
+        passwordHash: await argon2.hash("Password123!"),
+        name: "Elena",
+        surname: "Conti",
+        phoneNumber: "+393340000105",
+        type: "HIKER",
+      },
+      {
+        email: "franco.romano@example.com",
+        passwordHash: await argon2.hash("Password123!"),
+        name: "Franco",
+        surname: "Romano",
+        phoneNumber: "+393340000106",
+        type: "HIKER",
+      },
+      {
         email: "luca.neri@example.com",
         passwordHash: await argon2.hash("lucaneri"),
         name: "Luca",
@@ -75,6 +91,22 @@ async function main() {
       },
     ])
     .returning();
+
+  const mario = insertedUsers.find(
+    (user) => user.email === "mario.rossi@example.com",
+  )!;
+
+  const elena = insertedUsers.find(
+    (user) => user.email === "elena.conti@example.com",
+  )!;
+
+  const giulia = insertedUsers.find(
+    (user) => user.email === "giulia.verdi@example.com",
+  )!;
+
+  const franco = insertedUsers.find(
+    (user) => user.email === "franco.romano@example.com",
+  )!;
 
   const tempUser = insertedUsers.find((u) => u.type === "TEMPORARY");
   if (tempUser && tempUser.email) {
@@ -109,6 +141,7 @@ async function main() {
   const tomorrow = dayFromToday(1);
   const dayAfter = dayFromToday(2);
   const editableDay = dayFromToday(4);
+  const waitingListDate = dayFromToday(5);
   const insertedSlots = await db
     .insert(schema.timeSlotTable)
     .values([
@@ -118,6 +151,7 @@ async function main() {
       { date: dayAfter, from: "12:00", to: "14:00" },
       { date: editableDay, from: "12:00", to: "13:00" },
       { date: editableDay, from: "13:00", to: "14:00" },
+      { date: waitingListDate, from: "12:00", to: "13:00" },
     ])
     .returning();
 
@@ -129,6 +163,7 @@ async function main() {
     ["T3", "T4", "T6"],
     ["T1", "T2", "T3", "T4", "T5", "T6"],
     ["T3", "T4", "T5"],
+    ["T3"],
   ];
   await db.insert(schema.tableAvailabilityTable).values(
     insertedSlots.flatMap((slot, i) =>
@@ -149,7 +184,36 @@ async function main() {
     partySize: 3,
   });
 
-  console.log("Successfully inserted 1 reservation.");
+  await db.insert(schema.reservationsTable).values({
+    userId: mario.id,
+    slotId: insertedSlots[6].id,
+    tableId: tableId("T3"),
+    partySize: 4,
+  });
+
+  const baseWaitingTime = Date.now();
+  await db.insert(schema.waitingListTable).values([
+    {
+      userId: elena.id,
+      slotId: insertedSlots[6].id,
+      partySize: 2,
+      createdAt: new Date(baseWaitingTime).toISOString(),
+    },
+    {
+      userId: giulia.id,
+      slotId: insertedSlots[6].id,
+      partySize: 4,
+      createdAt: new Date(baseWaitingTime + 1000).toISOString(),
+    },
+    {
+      userId: franco.id,
+      slotId: insertedSlots[6].id,
+      partySize: 3,
+      createdAt: new Date(baseWaitingTime + 2000).toISOString(),
+    },
+  ]);
+
+  console.log("Successfully inserted 2 reservations and 3 waiting list entries.");
 
   const insertedAllergens = await db
     .insert(schema.allergensTable)
@@ -415,12 +479,6 @@ async function main() {
 
   console.log("Successfully linked menus to time slots.");
 
-  const mario = insertedUsers.find(
-    (user) => user.email === "mario.rossi@example.com",
-  )!;
-  const giulia = insertedUsers.find(
-    (user) => user.email === "giulia.verdi@example.com",
-  )!;
   const twoHoursMs = 2 * 60 * 60 * 1000;
   // In E2E the first alert is already due when the real scheduler starts.
   // Normal demo seeds keep the original one-minute delay.
