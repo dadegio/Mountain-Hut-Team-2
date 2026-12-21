@@ -95,7 +95,7 @@ $$
 
 Overall, our total sprint estimate was fairly accurate: we planned 96 hours over two weeks and spent 88h 55m. The ~7-hour gap was mainly due to overestimating both the sprint planning, which took 13h 30m instead of 18h (-4h 30m), and the retrospective discussion took 4h 30m instead of 6h (-1h 30m). Accounting for those 6 overestimated hours, our effective total aligns closely with the original plan (94h 55m vs 96h).
 
-For the user stories, our estimates were fairly accurate and slightly conservative: knowing the project better made planning faster, and a simpler workflow—along with reusing earlier solutions—reduced integration and review time.
+For the user stories, our estimates were fairly accurate and slightly conservative: knowing the project better made planning faster, and a simpler workflow, along with reusing earlier solutions, reduced integration and review time.
 
 On a per-task level, most of the estimation variance came from general improvement and cleanup tasks (such as usability polish, reducing duplication, speeding up tests, and reaching the coverage target), which had a broader, less predictable scope across the whole application and generally took longer than anticipated.
 
@@ -103,9 +103,9 @@ On a per-task level, most of the estimation variance came from general improveme
 
 > What lessons did you learn (both positive and negative) in this sprint?
 
-Adopting the new branching workflow made the overall process much smoother, resulting in fewer merge conflicts and easier, more manageable reviews.
+We changed our branching workflow this sprint. Before, each story had its own branch, which was merged into dev only when the whole story was finished. Now each story has three branches (frontend, backend and testing), and each one is merged directly into dev after its code review. This made the process much smoother. We had fewer merge conflicts, and the reviews were smaller and easier to manage.
 
-Reviewing each pull request as soon as it was ready—rather than waiting to do one large review at the end of a story—kept feedback focused and prevented last-minute bottlenecks.
+Reviewing each pull request as soon as it was ready, rather than waiting to do one large review at the end of a story, kept feedback focused and prevented last-minute bottlenecks.
 
 ### 3.3 Improvement Goals
 
@@ -113,7 +113,7 @@ Reviewing each pull request as soon as it was ready—rather than waiting to do 
 
 > Which improvement goals set in the previous retrospective were you able to achieve?
 
-We successfully adopted the simpler branching and incremental code review workflow planned in the previous retrospective, and found a branch management setup that truly works for our team. If we were to continue with additional sprints, everyone would feel comfortable keeping this workflow in place.
+We successfully adopted the simpler branching and incremental code review workflow planned in the previous retrospective, and found a branch management setup that truly works for our team. If we were to continue with additional sprints, everyone would feel comfortable keeping this workflow.
 
 Lastly, for the first time, we completed sprint planning and preparation in less time than estimated.
 
@@ -123,16 +123,16 @@ Lastly, for the first time, we completed sprint planning and preparation in less
 
 While we met our main workflow goals, we still could have wrapped up some tasks earlier in the sprint instead of leaving the final stories and wrap-up work close to the deadline.
 
-Also, some pull requests still stayed open longer than anticipated and could have been reviewed and closed earlier. Although we handled this much better than in previous sprints, there is still room for improvement in closing PRs more promptly.
+Also, some pull requests stayed open longer than anticipated and could have been reviewed and closed earlier. Although we handled this much better than in previous sprints, there is still room for improvement in closing PRs more promptly.
 
 #### 3.3.3 For the next sprint
 
 > Improvement goals for the next sprint and how to achieve them (technical tasks, team coordination, etc.)
 
-Moving forward, we plan to keep the current branching and review workflow—since it proved to work well for the team—while focusing on reviewing and closing open pull requests more promptly.
+Moving forward, we plan to keep the current branching and review workflow (since it proved to work well for the team) while focusing on reviewing and closing open pull requests more promptly.
 
 ### 3.4 Thing we're proud of as a team
 
 > One thing you are proud of as a Team!!
 
-We are proud that we delivered all 28 committed story points—our highest completed total alongside Sprint 1, and a big step up from Sprint 3—while keeping statement and line coverage above 95% on both backend and frontend.
+We are proud that we delivered all 28 committed story points (our highest completed total alongside Sprint 1, and a big step up from Sprint 3) while keeping statement and line coverage above 95% on both backend and frontend.
